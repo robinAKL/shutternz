@@ -305,3 +305,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--oak); outline-o
   .hero__scroll i::after { animation: none; }
   * { transition-duration: .01ms !important; }
 }
+
+/* ---------------- Wordmark (text logo) ---------------- */
+.wordmark { font: 400 26px/1 var(--serif); letter-spacing: .04em; color: inherit; white-space: nowrap; transition: font-size .5s var(--ease); }
+.wordmark em { color: var(--oak); }
+.wordmark--lg { font-size: 40px; }
+.nav.is-scrolled .wordmark { font-size: 22px; }
+.mats--4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1079px) {
+  .wordmark { font-size: 22px; }
+  .wordmark--lg { font-size: 30px; }
+  .mats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mats--4 li:last-child { grid-column: auto; width: auto; justify-self: stretch; }
+}

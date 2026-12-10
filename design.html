@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Design your shutters — Shutter NZ</title>
+  <meta name="description" content="Measure your window step by step in 3D, design your plantation shutters and order online. Delivered New Zealand-wide." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="design.css" />
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <a class="wordmark" href="index.html" aria-label="Shutter NZ — home">Shutter<em>NZ</em></a>
+    <p class="top__note" id="previewNote" hidden>Preview build · size limits are placeholders</p>
+    <button class="cartbtn" id="cartBtn" type="button">Cart <b id="cartCount">0</b></button>
+  </header>
+
+  <main class="app" id="app">
+    <section class="stage" aria-label="3D preview of your window">
+      <canvas id="view"></canvas>
+      <div class="tag" id="guideLabel" hidden></div>
+      <p class="stage__hint" id="stageHint"></p>
+      <div class="stage__tools" id="stageTools">
+        <button type="button" class="chip" id="btnOpen" aria-pressed="false">Open panels</button>
+        <label class="chip chip--range">Louvres <input type="range" id="tilt" min="0" max="100" value="55" aria-label="Louvre tilt" /></label>
+      </div>
+    </section>
+    <section class="panel" id="panel" aria-live="polite"></section>
+  </main>
+
+  <footer class="bar" id="bar"></footer>
+  <script type="module" src="design.js"></script>
+</body>
+</html>

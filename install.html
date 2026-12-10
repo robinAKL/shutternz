@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>How to install your shutters — Shutter NZ</title>
+  <meta name="description" content="A step-by-step 3D guide to fitting plantation shutters yourself: assemble the frame, level it, hang the panels and finish." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="design.css" />
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <a class="wordmark" href="index.html" aria-label="Shutter NZ — home">Shutter<em>NZ</em></a>
+    <a class="cartbtn" href="design.html" style="text-decoration:none">Design your shutters</a>
+  </header>
+
+  <main class="app" id="app">
+    <section class="stage" aria-label="3D installation animation">
+      <canvas id="view"></canvas>
+      <div id="labels"></div>
+      <p class="stage__hint">Drag to look around.</p>
+    </section>
+    <section class="panel" id="panel" aria-live="polite"></section>
+  </main>
+
+  <footer class="bar" id="bar"></footer>
+  <script type="module" src="install.js"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { derive, blankWindow, layoutsFor, cartTotals, toOrderLine, orderable } from '../rules.js';
+
+const win = o => ({ ...blankWindow(), name: 'Lounge', widths: [1620, 1622, 1621], heights: [1800, 1801, 1800], diags: [2421, 2423], depth: 70, ...o });
+
+// inside fit: smallest measurement minus 3 mm
+let d = derive(win());
+assert.deepEqual(d.finished, { w: 1617, h: 1797 });
+assert.equal(d.fit, 'inside');
+assert.equal(d.panels, 2);                 // (1617-76)/800 -> 2
+assert.equal(d.layout.code, 'L-DR');
+assert.equal(d.midrailCount, 1);           // > 1500
+assert.ok(orderable(d));
+assert.equal(d.area, 2.91);                // 1.617*1.797 = 2.9057 -> 2.91
+assert.equal(d.exGst, 1076.7);
+
+// shallow recess -> outside recommended, largest + overlap
+d = derive(win({ depth: 40 }));
+assert.equal(d.recFit, 'outside');
+assert.deepEqual(d.finished, { w: 1722, h: 1901 });
+assert.equal(d.frame, 'L');
+
+// forcing inside with too little depth is an error
+d = derive(win({ depth: 60, fit: 'inside' }));
+assert.ok(!orderable(d));
+assert.match(d.issues.find(i => i.level === 'error').msg, /76 mm louvre/);
+
+// handle eats into the depth
+d = derive(win({ depth: 80, handle: true, handleMm: 30 }));
+assert.equal(d.clearDepth, 50); assert.equal(d.recFit, 'outside');
+
+// out of square -> Z frame + review, still orderable
+d = derive(win({ diags: [2410, 2432] }));
+assert.equal(d.frame, 'Z'); assert.ok(d.needsReview); assert.ok(orderable(d));
+
+// height tiers
+assert.equal(derive(win({ heights: [1400, 1400, 1400], diags: [2141, 2141] })).midrailCount, 0);
+assert.equal(derive(win({ heights: [2300, 2300, 2300], diags: [2813, 2813] })).midrailCount, 2);
+
+// too wide
+d = derive(win({ widths: [4000, 4000, 4000], diags: [4386, 4386] }));
+assert.ok(!orderable(d));
+
+// wet room blocks timber
+assert.ok(!orderable(derive(win({ wet: true, series: 'prime' }))));
+assert.ok(orderable(derive(win({ wet: true, series: 'eco' }))));
+
+// colour falls back when the range does not offer it
+assert.equal(derive(win({ series: 'eco', colour: 'Dusk 02' })).colour, 'White 01');
+
+// layouts
+assert.deepEqual(layoutsFor(1).map(l => l.code), ['L', 'R']);
+assert.deepEqual(layoutsFor(3).map(l => l.code).slice(0, 2).sort(), ['L-DRTR', 'LTL-DR']);
+assert.equal(layoutsFor(4)[0].code, 'L-DRTL-DR');
+d = derive(win({ widths: [2400, 2400, 2400], diags: [3000, 3000], panels: 4 }));
+assert.equal(d.tposts.length, 1);
+assert.ok(Math.abs(d.tposts[0] - 2397 / 2) <= 2);      // centre post
+
+// add-ons and minimums
+d = derive(win({ series: 'prime', colour: 'Golden Oak 61', hinge: 'hidden', rod: 'Internal Concealed' }));
+assert.equal(d.perSqm, 470);
+const small = win({ widths: [500, 500, 500], heights: [600, 600, 600], diags: [781, 781] });
+assert.equal(derive(small).area, 0.5);
+const t = cartTotals([small]);
+assert.equal(t.exGst, 370); assert.equal(t.total, 425.5);
+
+const line = toOrderLine(win());
+assert.equal(line.options.fitting, 'In Fit'); assert.equal(line.width_mm, 1617);
+console.log('rules: all checks passed');
+{ const w = win(); const one = derive(w), t2 = cartTotals([w]);
+  assert.equal(one.gst, 161.51); assert.equal(one.incGst, t2.total); }
+console.log('gst: consistent');

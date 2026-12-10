@@ -12,7 +12,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 /* =========================================================================
-   VERA — light, architectural 3D site.
+   Shutter NZ — light, architectural 3D site.
    Two sets on one stage: a sunlit room with a floor-to-ceiling 4-panel
    shutter, and a white photo studio for the product. The camera swaps
    sets only while a solid section covers the screen.
@@ -36,16 +36,14 @@ const STAIN = [
   ['Rustic Gray 69', '#9a948a'], ['Provence Blue 70', '#7d93a6'],
 ];
 const RANGES = [
-  { id: 5, name: 'VERA Eco', kicker: 'Range 01 / PVC Eco Shutters', mat: 'PVC', kind: 'pvc', war: 5,
+  { id: 'eco', name: 'Eco', kicker: 'Range 01 / PVC', mat: 'PVC', kind: 'pvc', war: 5,
     care: 'Moisture-proof. Kitchens and bathrooms.', finishes: [PAINT[0]] },
-  { id: 4, name: 'VERA Classic', kicker: 'Range 02 / PVC Classic Shutters', mat: 'PVC Premium', kind: 'pvc+', war: 20,
+  { id: 'classic', name: 'Classic', kicker: 'Range 02 / Premium PVC', mat: 'Premium PVC', kind: 'pvc+', war: 20,
     care: 'Premium PVC. Built to last.', finishes: PAINT },
-  { id: 6, name: 'VERA Natural', kicker: 'Range 03 / Pinewood Shutters', mat: 'Pinewood', kind: 'pine', war: 5,
+  { id: 'natural', name: 'Natural', kicker: 'Range 03 / Pinewood', mat: 'Pinewood', kind: 'pine', war: 5,
     care: 'Light, natural pine.', finishes: PAINT },
-  { id: 7, name: 'VERA Prime', kicker: 'Range 04 / Basswood Shutters', mat: 'Basswood', kind: 'bass', war: 10,
-    care: 'Smooth, fine-grained basswood.', finishes: [...PAINT, ...STAIN] },
-  { id: 8, name: 'VERA Deluxe', kicker: 'Range 05 / Ashwood Shutters', mat: 'Ashwood', kind: 'ash', war: 10,
-    care: 'Ashwood. Stained or oiled.', finishes: STAIN },
+  { id: 'prime', name: 'Prime', kicker: 'Range 04 / Basswood', mat: 'Basswood', kind: 'bass', war: 10,
+    care: 'Smooth, fine-grained basswood. Painted or stained.', finishes: [...PAINT, ...STAIN] },
 ];
 
 /* ---------------------------- Renderer -------------------------------- */
@@ -797,7 +795,7 @@ document.querySelectorAll('.dark').forEach(el => ScrollTrigger.create({ trigger:
 let active = RANGES[0], activeHex = PAINT[0][1];
 {
   const $ = id => document.getElementById(id), tabs = $('rangeTabs'), sw = $('rSwatches'), card = $('rangeCard');
-  tabs.innerHTML = RANGES.map((r, i) => `<button role="tab" aria-selected="${i === 0}" data-i="${i}">${r.name.replace('VERA ', '')}</button>`).join('');
+  tabs.innerHTML = RANGES.map((r, i) => `<button role="tab" aria-selected="${i === 0}" data-i="${i}">${r.name}</button>`).join('');
   const setFinish = (name, hex) => {
     $('rFinish').textContent = name;
     sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.hex === hex)));
@@ -809,7 +807,7 @@ let active = RANGES[0], activeHex = PAINT[0][1];
     const swap = () => {
       $('rKicker').textContent = r.kicker; $('rName').textContent = r.name; $('rCare').textContent = r.care;
       $('rMat').textContent = r.mat; $('rWar').textContent = `${r.war} years`;
-      $('rLink').href = `https://www.verashading.com/products/${r.id}`;
+      $('rLink').href = `design.html?range=${r.id}`;
       sw.innerHTML = r.finishes.map(([n, h]) => `<button role="radio" aria-checked="false" aria-label="${n}" title="${n}" data-hex="${h}" data-name="${n}" style="background:${h}"></button>`).join('');
       sw.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setFinish(b.dataset.name, b.dataset.hex)));
       const def = r.kind === 'ash' ? r.finishes[7] : r.finishes[0];
