@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VERA Shading Solutions — Interior shutters for the trade</title>
+  <meta name="description" content="VERA supplies interior shutters to the trade. Five ranges in PVC, Pine, Basswood and Ashwood. An order of light. A sense of space." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body class="is-loading">
+  <div class="loader" id="loader" aria-hidden="true">
+    <img class="loader__logo" src="https://www.verashading.com/images/vera-logo.png" alt="" />
+    <div class="loader__bar"><i id="loadBar"></i></div>
+  </div>
+
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div class="veil" id="veil" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a class="brand" href="#top" aria-label="VERA Shading Solutions — home">
+      <img src="https://www.verashading.com/images/vera-logo.png" alt="VERA Shading Solutions" width="640" height="212" />
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a href="#ranges">Products</a>
+      <a href="#anatomy">Craft</a>
+      <a href="#process">Process</a>
+      <a href="#approach">About</a>
+      <a href="https://www.verashading.com/trade-resources">Trade Resources</a>
+    </nav>
+    <div class="nav__cta">
+      <a class="btn btn--line" href="https://www.verashading.com/portal">Trade Login</a>
+      <a class="btn btn--solid" href="https://www.verashading.com/trade-account?apply=1">Apply for Trade</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO — transparent, the sunlit room -->
+    <section class="hero scene" aria-labelledby="heroTitle">
+     <div class="hero__pin">
+      <div class="hero__copy">
+        <p class="kicker reveal">Interior shutters · Trade supply · New Zealand</p>
+        <h1 class="hero__title" id="heroTitle">
+          <span class="line"><span>An order</span></span>
+          <span class="line"><span>of <em>light.</em></span></span>
+        </h1>
+        <p class="hero__sub reveal">A sense of space.</p>
+        <p class="hero__lede reveal">Five shutter ranges, made for the trade.</p>
+        <div class="hero__actions reveal">
+          <a class="btn btn--solid btn--lg" href="#ranges">View ranges <span aria-hidden="true">→</span></a>
+          <a class="btn btn--line btn--lg" href="https://www.verashading.com/trade-account?apply=1">Apply for Trade</a>
+        </div>
+      </div>
+      <div class="hero__scroll"><span>Scroll</span><i></i></div>
+     </div>
+    </section>
+
+    <!-- BAND — facts float over the sunlit room -->
+    <section class="band scene">
+      <ul class="facts card">
+        <li><b>5</b><span>Ranges<br><em>PVC to ashwood</em></span></li>
+        <li><b>4</b><span>Louvre widths<br><em>63 – 114 mm</em></span></li>
+        <li><b>18</b><span>Finishes<br><em>Painted &amp; stained</em></span></li>
+        <li><b>20<small>yr</small></b><span>Warranty<br><em>VERA Classic</em></span></li>
+      </ul>
+    </section>
+
+    <!-- STATEMENT — over a close-up of the louvres tilting open -->
+    <section class="statement scene">
+      <div class="statement__pin">
+        <div class="statement__copy">
+          <p class="kicker">The detail</p>
+          <p class="statement__text" id="statementText">Every louvre balances daylight and privacy — and shapes the room.</p>
+          <p class="statement__note">Tilt to soften the light. Close for privacy. Fold back for the full view.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANATOMY — transparent, studio exploded view -->
+    <section class="anatomy scene" id="anatomy">
+      <div class="anatomy__pin">
+        <div class="anatomy__copy card">
+          <p class="kicker">Anatomy</p>
+          <h2 class="h2">Precise, <em>down to the louvre.</em></h2>
+          <p class="body">Four louvre widths. Pick one — the panel rebuilds.</p>
+          <div class="seg" role="radiogroup" aria-label="Louvre width">
+            <button role="radio" aria-checked="false" data-louvre="63">63<small>mm</small></button>
+            <button role="radio" aria-checked="false" data-louvre="76">76<small>mm</small></button>
+            <button role="radio" aria-checked="true" data-louvre="89" class="is-on">89<small>mm</small></button>
+            <button role="radio" aria-checked="false" data-louvre="114">114<small>mm</small></button>
+          </div>
+          <p class="meta" id="louvreReadout">89 mm louvre</p>
+        </div>
+        <ol class="callouts" aria-label="Shutter components">
+          <li data-part="frame"><span>01</span>Frame</li>
+          <li data-part="stile"><span>02</span>Stiles</li>
+          <li data-part="rail"><span>03</span>Rails</li>
+          <li data-part="louvre"><span>04</span>Louvres</li>
+          <li data-part="hinge"><span>05</span>Hinges</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- RANGES — transparent right side, studio configurator -->
+    <section class="ranges scene" id="ranges">
+      <div class="config">
+        <div class="config__panel card">
+          <p class="kicker">Ranges</p>
+          <div class="tabs" role="tablist" aria-label="Product ranges" id="rangeTabs"></div>
+          <div class="range" id="rangeCard" aria-live="polite">
+            <p class="range__kicker" id="rKicker">Range 01 / PVC Eco Shutters</p>
+            <h2 class="range__name" id="rName">VERA Eco</h2>
+            <p class="range__care" id="rCare"></p>
+            <dl class="spec">
+              <div><dt>Material</dt><dd id="rMat"></dd></div>
+              <div><dt>Warranty</dt><dd id="rWar"></dd></div>
+              <div><dt>Louvre widths</dt><dd>63 · 76 · 89 · 114 mm</dd></div>
+              <div><dt>Size range</dt><dd>Confirmed per project</dd></div>
+            </dl>
+            <div class="finishes">
+              <div class="finishes__label"><span>Finish</span><b id="rFinish">White 01</b></div>
+              <div class="swatches" id="rSwatches" role="radiogroup" aria-label="Finish options"></div>
+              <p class="fine">Colours are indicative.</p>
+            </div>
+            <div class="range__actions">
+              <a class="btn btn--solid" id="rLink" href="https://www.verashading.com/products/5">View specifications ↗</a>
+              <a class="btn btn--line" href="https://www.verashading.com/portal">Order in the Trade Portal</a>
+            </div>
+          </div>
+        </div>
+        <div class="config__stage" id="configStage">
+          <p class="config__hint">Drag to turn</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROCESS — the studio shutter assembles step by step -->
+    <section class="process scene" id="process">
+      <div class="process__pin">
+        <div class="process__head">
+          <p class="kicker">Process</p>
+          <h2 class="h2">Seven steps. <em>No surprises.</em></h2>
+          <div class="progress"><span id="stepNow">01</span> / 07 <i><b id="stepBar"></b></i></div>
+        </div>
+        <div class="process__rail" id="processRail">
+          <article class="step"><span>01</span><h3>Apply</h3><p>Open a trade account.</p></article>
+          <article class="step"><span>02</span><h3>Submit</h3><p>Products and sizes, in the portal.</p></article>
+          <article class="step"><span>03</span><h3>Check</h3><p>We verify every detail.</p></article>
+          <article class="step"><span>04</span><h3>Deposit</h3><p>Confirm pricing and terms.</p></article>
+          <article class="step"><span>05</span><h3>Measure</h3><p>On-site check, if needed.</p></article>
+          <article class="step"><span>06</span><h3>Make</h3><p>Built to spec, then shipped.</p></article>
+          <article class="step"><span>07</span><h3>Install</h3><p>Collect or arrange fitting.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- APPROACH — solid; range stills are rendered live from the 3D model -->
+    <section class="approach solid" id="approach">
+      <div class="wrap approach__grid">
+        <div>
+          <p class="kicker">About</p>
+          <h2 class="h2">It starts <em>with the space.</em></h2>
+          <p class="body">Final specs or first ideas — share the project. We take it from there.</p>
+        </div>
+        <div>
+          <ol class="pillars">
+            <li><span>01</span><div><h3>Understand</h3><p>Use, quantities, timing.</p></div></li>
+            <li><span>02</span><div><h3>Define</h3><p>Sizes, materials, controls.</p></div></li>
+            <li><span>03</span><div><h3>Confirm</h3><p>Pricing, terms, delivery.</p></div></li>
+          </ol>
+        </div>
+        <p class="mats__head kicker">Five ranges<span class="hover-hint"> · hover to open the louvres</span></p>
+        <ul class="mats" aria-label="VERA ranges">
+          <li><a href="https://www.verashading.com/products/5"><i style="--c1:#f7f6f2;--c2:#e9e7e1"></i><b>Eco</b><span>PVC</span></a></li>
+          <li><a href="https://www.verashading.com/products/4"><i style="--c1:#fbfaf6;--c2:#ece6da"></i><b>Classic</b><span>PVC Premium</span></a></li>
+          <li><a href="https://www.verashading.com/products/6"><i class="grain" style="--c1:#e8d3b0;--c2:#d4b98e"></i><b>Natural</b><span>Pinewood</span></a></li>
+          <li><a href="https://www.verashading.com/products/7"><i class="grain" style="--c1:#eadcc4;--c2:#d9c6a6"></i><b>Prime</b><span>Basswood</span></a></li>
+          <li><a href="https://www.verashading.com/products/8"><i class="grain" style="--c1:#9b7651;--c2:#6f5034"></i><b>Deluxe</b><span>Ashwood</span></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- CTA — transparent, back in the room, panels open -->
+    <section class="cta scene">
+      <div class="cta__copy">
+        <p class="kicker">Get started</p>
+        <h2 class="cta__title">Bring your project <em>into the light.</em></h2>
+        <p class="body">Sign in to order. New? Apply for a trade account.</p>
+        <div class="hero__actions">
+          <a class="btn btn--solid btn--lg" href="https://www.verashading.com/trade-account?apply=1">Apply for Trade <span aria-hidden="true">→</span></a>
+          <a class="btn btn--line btn--lg" href="https://www.verashading.com/portal">Trade Login ↗</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__top">
+      <div class="foot__brand"><img class="foot__logo" src="https://www.verashading.com/images/vera-logo.png" alt="VERA Shading Solutions" width="640" height="212" /><p>An order of light. A sense of space.</p></div>
+      <div class="foot__cols">
+        <div><b>Ranges</b><a href="https://www.verashading.com/products/5">VERA Eco</a><a href="https://www.verashading.com/products/4">VERA Classic</a><a href="https://www.verashading.com/products/6">VERA Natural</a><a href="https://www.verashading.com/products/7">VERA Prime</a><a href="https://www.verashading.com/products/8">VERA Deluxe</a></div>
+        <div><b>Trade</b><a href="https://www.verashading.com/portal">Trade Login</a><a href="https://www.verashading.com/trade-account?apply=1">Apply for Trade</a><a href="https://www.verashading.com/trade-resources">Trade Resources</a></div>
+        <div><b>Company</b><a href="https://www.verashading.com/about">About</a><a href="https://www.verashading.com/contact">Contact</a></div>
+      </div>
+    </div>
+    <div class="wrap foot__legal"><span>© 2026 VERA Shading Solutions</span><span>Interior shutters for the trade</span></div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
