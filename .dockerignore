@@ -1,0 +1,11 @@
+# Keep everything that is not part of the public site out of the image
+.git
+.gitignore
+.claude
+docs
+tests
+Dockerfile
+.dockerignore
+fly.toml
+README.md
+*.md
