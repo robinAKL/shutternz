@@ -33,7 +33,7 @@ def page(slug, lang, title, desc, h1, crumbs, body, faq=None, extra_ld=None, alt
     nav = nav or ('<a href="/plantation-shutters-auckland">Auckland</a><a href="/plantation-shutters-cost-nz">Prices</a>'
                   '<a href="/how-to-measure-for-shutters">Measuring</a><a href="/shutters-faq">FAQ</a>'
                   '<a class="g-btn" href="/design.html">Design your shutters</a>')
-    foot = foot or ('<span>© 2026 Shutter NZ · Made-to-measure plantation shutters, Auckland</span><nav>'
+    foot = foot or ('<span>© 2026 Shutter NZ · 24B Parkway Drive, Rosedale, Auckland 0632 · Delivery in Auckland or free pick-up</span><nav>'
                     '<a href="/">Home</a><a href="/plantation-shutters-auckland">Plantation shutters Auckland</a>'
                     '<a href="/plantation-shutters-cost-nz">Shutter prices NZ</a><a href="/how-to-measure-for-shutters">How to measure</a>'
                     '<a href="/shutters-faq">FAQ</a><a href="/install.html">Installation guide</a><a href="/zh" lang="zh-Hans">中文</a></nav>')
@@ -100,9 +100,10 @@ PRICE_TABLE = '''<table class="g-table"><thead><tr><th>Window (W × H, inside fi
 
 # ---------------------------------------------------------------- Auckland
 auckland_faq = [
- ('How much do plantation shutters cost in Auckland?', '<p>Our made-to-measure plantation shutters are $370 per square metre plus GST, which is <b>$425.50 per m² including GST</b>, in every range. A typical 1200 × 1500 mm window costs $765.90 including GST. Delivery in Auckland is $10 per m² (at least $50) plus GST. Installation is optional and quoted separately.</p>'),
+ ('How much do plantation shutters cost in Auckland?', '<p>Our made-to-measure plantation shutters are $370 per square metre plus GST, which is <b>$425.50 per m² including GST</b>, in every range. A typical 1200 × 1500 mm window costs $765.90 including GST. Delivery in Auckland is $10 per m² (at least $50) plus GST, or pick-up from Rosedale is free. Installation is optional and quoted separately.</p>'),
  ('Do you install shutters in Auckland?', '<p>Yes. You can fit them yourself with our step-by-step 3D installation guide, or tick “install them for me” at checkout and we send you a separate quote for installation anywhere in Auckland.</p>'),
- ('Do you deliver outside Auckland?', '<p>Not online yet. Delivery to the rest of New Zealand is coming soon. If you are outside Auckland, choose your region at checkout and send us an enquiry, and we will get back to you.</p>'),
+ ('Do you deliver outside Auckland?', '<p>Not online yet. Delivery to the rest of New Zealand is coming soon. You can collect your order free from our Rosedale warehouse (24B Parkway Drive, Rosedale, Auckland), or choose your region at checkout and send us an enquiry.</p>'),
+ ('Can I pick up my shutters?', '<p>Yes. Choose pick-up at checkout and collect your order free from 24B Parkway Drive, Rosedale, Auckland 0632. We email you when it is ready.</p>'),
  ('How long do made-to-measure shutters take?', '<p>Every shutter is made to order. After we check your measurements, making usually takes 10 to 12 weeks, then we deliver to your door. We email you at every step, and you can follow your order in your account.</p>'),
  ('Can I measure my own windows?', '<p>Yes. Our online designer shows each measurement on a 3D model of your window: three widths, three heights, two diagonals and the recess depth. We check every measurement before anything is made, and contact you if something needs confirming.</p>'),
  ('Which shutters are best for bathrooms in Auckland?', '<p>Choose PVC: our <b>Eco</b> or <b>Classic</b> ranges are moisture-proof and suit bathrooms, kitchens and laundries. Timber (pinewood or basswood) is best kept to dry rooms.</p>'),
@@ -113,7 +114,7 @@ page('plantation-shutters-auckland', 'en-NZ',
  'Plantation shutters <em>in Auckland</em>',
  [('Home', '/'), ('Plantation shutters Auckland', '/plantation-shutters-auckland')],
  f'''    <p class="g-lede">Made-to-measure plantation shutters for Auckland homes, designed by you online in 3D and made to your exact window size.</p>
-    <div class="g-answer"><p><b>In short:</b> Shutter NZ makes custom plantation shutters for Auckland at one clear price of <b>$425.50 per m² including GST</b>. You measure with our step-by-step 3D guide, choose from four ranges (PVC, premium PVC, pinewood and basswood), and pay online. We check every measurement, make your shutters in about 10 to 12 weeks, and deliver anywhere in Auckland for $10 per m² (minimum $50) plus GST. Fit them yourself with our 3D guide, or ask us for an installation quote.</p></div>
+    <div class="g-answer"><p><b>In short:</b> Shutter NZ makes custom plantation shutters for Auckland at one clear price of <b>$425.50 per m² including GST</b>. You measure with our step-by-step 3D guide, choose from four ranges (PVC, premium PVC, pinewood and basswood), and pay online. We check every measurement, make your shutters in about 10 to 12 weeks, and deliver anywhere in Auckland for $10 per m² (minimum $50) plus GST, or you can collect them free from our warehouse at 24B Parkway Drive, Rosedale. Fit them yourself with our 3D guide, or ask us for an installation quote.</p></div>
     {CTA}
     <h2>Why Auckland homeowners choose plantation shutters</h2>
     <p>Plantation shutters are hinged panels of adjustable louvres fitted inside or over your window frame. Tilt the louvres to control light and privacy, or swing the panels open for a clear view. They suit Auckland villas, bungalows and new builds alike, and are easy to wipe clean.</p>
@@ -139,7 +140,9 @@ page('plantation-shutters-auckland', 'en-NZ',
     <h2>Areas we deliver to</h2>
     <p>We deliver across the Auckland region, including:</p>
     <ul class="g-cols">{''.join(f'<li>{s}</li>' for s in SUBURBS)}</ul>
-    <p>Outside Auckland? Delivery to the rest of New Zealand is coming soon. Send us an enquiry from the checkout and we will be in touch.</p>
+    <h2>Free pick-up in Rosedale</h2>
+    <p>Prefer to collect? Choose pick-up at checkout and collect your order free from our warehouse at <b>24B Parkway Drive, Rosedale, Auckland 0632</b> on the North Shore. We email you when it is ready. Pick-up is open to customers from anywhere in New Zealand.</p>
+    <p>Outside Auckland and need delivery? Delivery to the rest of New Zealand is coming soon. Send us an enquiry from the checkout and we will be in touch.</p>
     <h2>Questions</h2>''',
  faq=auckland_faq,
  alt=[('en-NZ', f'{SITE}/plantation-shutters-auckland'), ('zh-Hans', f'{SITE}/zh'), ('x-default', f'{SITE}/plantation-shutters-auckland')],
@@ -154,7 +157,7 @@ cost_faq = [
  ('Are DIY plantation shutters cheaper?', '<p>Measuring and fitting them yourself saves the cost of a measure-and-quote visit and installation. Our price covers the shutters made to measure; installation in Auckland is optional and quoted separately.</p>'),
  ('What extras cost more?', '<p>Per m² plus GST: stained finish +$20, stainless steel hinges +$10, hidden hinges +$40, fully concealed tilt rod +$40. Standard colour-matched hinges and centre, side or rear tilt rods are included.</p>'),
  ('Is there a minimum order?', '<p>Each window is charged at a minimum of 0.5 m², and each order at a minimum of 1 m².</p>'),
- ('How much is delivery?', '<p>In Auckland, delivery is $10 per m² of shutters with a $50 minimum, plus GST. Delivery to the rest of New Zealand is coming soon.</p>'),
+ ('How much is delivery?', '<p>In Auckland, delivery is $10 per m² of shutters with a $50 minimum, plus GST. Pick-up from our Rosedale warehouse is free. Delivery to the rest of New Zealand is coming soon.</p>'),
 ]
 page('plantation-shutters-cost-nz', 'en-NZ',
  'Plantation Shutter Prices NZ (2026) | Cost per m² and Examples | Shutter NZ',
@@ -168,7 +171,7 @@ page('plantation-shutters-cost-nz', 'en-NZ',
     <ol><li>Take the finished size of the shutter: width × height in metres. For an inside fit this is your window opening less a few millimetres of clearance.</li>
     <li>Multiply by $425.50 (including GST).</li>
     <li>Add any extras per m², such as stainless steel or hidden hinges.</li>
-    <li>Add delivery. In Auckland that is $10 per m², at least $50, plus GST.</li></ol>
+    <li>Add delivery. In Auckland that is $10 per m², at least $50, plus GST. Pick-up from Rosedale is free.</li></ol>
     <p>Our online designer does this for you as you measure, and shows the exact price before you order.</p>
     <h2>Example prices</h2>
     {PRICE_TABLE}
@@ -256,7 +259,8 @@ zh_faq = [
  ('提供安装吗？', '<p>提供。您可以跟着我们的 3D 安装指南自己装，也可以在结账时勾选“需要安装”，我们会为奥克兰地区单独报价。</p>'),
  ('多久能做好？', '<p>每一樘都是按尺寸定做。核对尺寸后一般 10–12 周做好，然后送货上门。每一步都会邮件通知，也可以登录账户查看订单进度。</p>'),
  ('卫生间、厨房适合哪种？', '<p>选 PVC：<b>Eco</b> 和 <b>Classic</b> 系列防潮，适合卫生间、厨房和洗衣房。木质（松木、椴木）适合客厅和卧室等干燥房间。</p>'),
- ('奥克兰以外能送吗？', '<p>目前在线只送奥克兰，新西兰其他地区即将开通。您可以在结账时选择所在地区并留言，我们会联系您。</p>'),
+ ('奥克兰以外能送吗？', '<p>目前在线只送奥克兰，新西兰其他地区即将开通。您可以选择到 Rosedale 仓库免费自提，或在结账时选择所在地区并留言，我们会联系您。</p>'),
+ ('可以自提吗？', '<p>可以。结账时选“Pick up”，到 24B Parkway Drive, Rosedale, Auckland 0632 免费取货，做好后邮件通知您。</p>'),
 ]
 page('zh', 'zh-Hans',
  '奥克兰百叶窗定制 | 新西兰实木/PVC 百叶窗 每平米$425.50含税 | Shutter NZ',
@@ -264,7 +268,7 @@ page('zh', 'zh-Hans',
  '奥克兰<em>百叶窗定制</em>',
  [('首页', '/'), ('奥克兰百叶窗', '/zh')],
  f'''    <p class="g-lede">新西兰奥克兰的定制百叶窗（Plantation Shutters）。在线跟着 3D 向导量尺寸、自己设计，按窗户实际尺寸定做。</p>
-    <div class="g-answer"><p><b>简单说：</b>Shutter NZ 为奥克兰家庭定做百叶窗，统一价 <b>每平方米 $425.50（含 GST）</b>。您用 3D 向导自己量尺寸，从 PVC、高级 PVC、松木、椴木四个系列中选择，在线付款。我们核对每个尺寸，约 10–12 周做好，送货到奥克兰任何地方（每平米 $10，最低 $50，+GST）。可以跟着 3D 安装指南自己装，也可以请我们安装（单独报价）。</p></div>
+    <div class="g-answer"><p><b>简单说：</b>Shutter NZ 为奥克兰家庭定做百叶窗，统一价 <b>每平方米 $425.50（含 GST）</b>。您用 3D 向导自己量尺寸，从 PVC、高级 PVC、松木、椴木四个系列中选择，在线付款。我们核对每个尺寸，约 10–12 周做好，送货到奥克兰任何地方（每平米 $10，最低 $50，+GST），也可以到 Rosedale 仓库免费自提。可以跟着 3D 安装指南自己装，也可以请我们安装（单独报价）。</p></div>
     <div class="g-cta"><a class="g-btn" href="/design.html">开始 3D 量尺寸和设计</a><a class="g-btn g-btn--line" href="/plantation-shutters-auckland" lang="en">English</a></div>
     <p class="g-fine">设计和下单页面目前为英文，按提示一步步操作即可。</p>
     <h2>四个系列</h2>
@@ -288,13 +292,15 @@ page('zh', 'zh-Hans',
       <li><b>设计：</b>选内嵌或外挂安装、系列、颜色、叶片尺寸（63/76/89/114 mm）和开扇方式，3D 实时预览。</li>
       <li><b>在线付款：</b>价格透明，银行卡安全支付（Stripe）。</li>
       <li><b>核对：</b>我们逐一核对尺寸，有问题联系您；做不了全额退款。</li>
-      <li><b>生产和送货：</b>约 10–12 周，送货到奥克兰家门口。</li>
+      <li><b>生产和送货：</b>约 10–12 周，送货到奥克兰家门口，或到 Rosedale 仓库免费自提。</li>
       <li><b>安装：</b>跟着 <a href="/install.html">3D 安装指南</a>自己装，或请我们安装（单独报价）。</li>
     </ol>
     <h2>送货范围</h2>
     <p>奥克兰全区，包括 Auckland Central、North Shore（Takapuna、Albany、Glenfield）、East Auckland（Howick、Botany、Flat Bush、Pakuranga）、West Auckland（Henderson、New Lynn、Hobsonville）、South Auckland（Manukau、Papatoetoe、Takanini、Papakura）以及 Epsom、Remuera、Mt Eden、Mt Albert、Mt Roskill 等。新西兰其他地区即将开通。</p>
+    <h2>免费自提</h2>
+    <p>结账时选择自提，到我们的仓库免费取货：<b>24B Parkway Drive, Rosedale, Auckland 0632</b>（North Shore）。做好后邮件通知您。新西兰任何地区的客户都可以选择自提。</p>
     <h2>常见问题</h2>''',
  faq=zh_faq,
  alt=[('en-NZ', f'{SITE}/plantation-shutters-auckland'), ('zh-Hans', f'{SITE}/zh'), ('x-default', f'{SITE}/plantation-shutters-auckland')],
  nav='<a href="/plantation-shutters-auckland" lang="en">English</a><a class="g-btn" href="/design.html">开始设计</a>',
- foot='<span>© 2026 Shutter NZ · 奥克兰百叶窗定制</span><nav><a href="/">首页</a><a href="/plantation-shutters-auckland" lang="en">Plantation shutters Auckland</a><a href="/plantation-shutters-cost-nz" lang="en">Prices</a><a href="/install.html">安装指南</a></nav>')
+ foot='<span>© 2026 Shutter NZ · 奥克兰百叶窗定制 · 24B Parkway Drive, Rosedale, Auckland 0632</span><nav><a href="/">首页</a><a href="/plantation-shutters-auckland" lang="en">Plantation shutters Auckland</a><a href="/plantation-shutters-cost-nz" lang="en">Prices</a><a href="/install.html">安装指南</a></nav>')

@@ -26,6 +26,8 @@ export const RULES = {
    $10 per m² of shutters, $50 at least. Regions outside the list in
    FREIGHT cannot be ordered online yet (customers send us an enquiry). */
 export const FREIGHT = { auckland: { perSqm: 10, min: 50 } };
+/* Customers anywhere can collect their order for free. */
+export const PICKUP = { address: '24B Parkway Drive, Rosedale, Auckland 0632', short: 'Rosedale, Auckland' };
 export const REGIONS = [
   ['Auckland', 'auckland'], ['Northland', 'north'], ['Waikato', 'north'], ['Bay of Plenty', 'north'], ['Gisborne', 'north'],
   ["Hawke's Bay", 'north'], ['Taranaki', 'north'], ['Manawatū-Whanganui', 'north'], ['Wellington', 'north'],
@@ -243,18 +245,19 @@ export const orderable = d => !d.issues.some(i => i.level !== 'review');
    added once a region is known (freight is null until then).
    goodsIncGst is the shutters' share of the total, freightIncGst the rest:
    the two always add up to total, to the cent. */
-export function cartTotals(list, region = '') {
+export function cartTotals(list, region = '', method = 'delivery') {
   const lines = list.map(derive);
   const area = lines.reduce((s, d) => s + d.area, 0);
   let goodsEx = lines.reduce((s, d) => s + d.exGst, 0);
   const topUp = lines.length && area < PRICING.minAreaOrder ? ceil2(goodsEx * (PRICING.minAreaOrder / area - 1)) : 0;
   goodsEx = ceil2(goodsEx + topUp);
-  const freight = lines.length ? freightFor(region, Math.max(area, PRICING.minAreaOrder)) : 0;
+  const pickup = method === 'pickup';
+  const freight = !lines.length || pickup ? 0 : freightFor(region, Math.max(area, PRICING.minAreaOrder));
   const exGst = ceil2(goodsEx + (freight || 0));
   const gst = gstOn(exGst);
   const total = Math.round((exGst + gst) * 100) / 100;
   const freightIncGst = freight ? Math.round((freight + gstOn(freight)) * 100) / 100 : 0;
-  return { lines, area: ceil2(area), topUp, goodsEx, freight, delivers: !lines.length || deliversTo(region), exGst, gst, total,
+  return { lines, area: ceil2(area), topUp, goodsEx, freight, delivers: !lines.length || pickup || deliversTo(region), pickup, exGst, gst, total,
     freightIncGst, goodsIncGst: Math.round((total - freightIncGst) * 100) / 100 };
 }
 

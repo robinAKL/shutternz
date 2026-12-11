@@ -17,10 +17,10 @@ else {
     : !orders.length ? `<p class="note">No orders yet. Orders paid with ${esc(me.email)} show up here.</p><p><a class="btn" href="design.html" style="text-decoration:none;display:inline-block">Design your shutters</a></p>`
     : orders.map(o => `<article class="order">
         <header><b>Order ${esc(o.id)}</b><span>${date(o.created)} · ${money(o.total)}</span></header>
-        <p class="order__stage">${esc(stageInfo(o.progress?.stage).label)}</p>
-        ${timelineHtml(o.progress, esc)}
+        <p class="order__stage">${esc(stageInfo(o.progress?.stage, o.pickup).label)}</p>
+        ${timelineHtml(o.progress, esc, o.pickup)}
         <table class="spec"><tbody>${o.windows.map(w => `<tr><th>${esc(w.name)}</th><td class="num">${w.width_mm} × ${w.height_mm} mm · ${esc(w.colour)}</td></tr>`).join('')}</tbody></table>
-        <p class="fine">Delivering to ${esc(o.region)}${o.installation_requested ? ' · installation quote requested' : ''} · questions? Reply to any email from us.</p>
+        <p class="fine">${o.pickup ? 'Pick-up from Rosedale, Auckland' : `Delivering to ${esc(o.region)}`}${o.installation_requested ? ' · installation quote requested' : ''} · questions? Reply to any email from us.</p>
       </article>`).join(''));
   document.getElementById('logout').addEventListener('click', async () => {
     await fetch('/api/auth/logout', { method: 'POST' }); location.replace('/index.html');

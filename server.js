@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mountAuth, requireAdmin, currentEmail, mail, adminEmails, tooMany, validEmail, normEmail } from './auth.js';
 import { STAGES, ALL_STAGES, stageInfo } from './stages.js';
-import { cleanWindow, derive, orderable, cartTotals, toOrderLine, REGIONS, PROVISIONAL, deliversTo } from './rules.js';
+import { cleanWindow, derive, orderable, cartTotals, toOrderLine, REGIONS, PROVISIONAL, deliversTo, PICKUP } from './rules.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 8080;
@@ -74,18 +74,20 @@ export function buildOrder(body) {
   const c = b.customer || {}, del = b.delivery || {};
   const s = (v, n) => (typeof v === 'string' ? v : '').trim().slice(0, n);
   const customer = { name: s(c.name, 80), email: s(c.email, 120), phone: s(c.phone, 30) };
-  const delivery = { address: s(del.address, 200), region: s(del.region, 40) };
+  const pickup = del.method === 'pickup';
+  const delivery = pickup ? { method: 'pickup', address: PICKUP.address, region: 'Auckland' }
+    : { method: 'delivery', address: s(del.address, 200), region: s(del.region, 40) };
   if (!customer.name || !customer.phone || !delivery.address) return { error: 'Please fill in your name, phone and delivery address.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return { error: 'Please check your email address.' };
   if (!REGIONS.some(r => r[0] === delivery.region)) return { error: 'Please choose a region.' };
   if (!deliversTo(delivery.region)) return { error: `We do not deliver to ${delivery.region} online yet. Please send us an enquiry and we will be in touch.` };
   const packed = windows.map(packWindow);
   if (packed.some(p => p.length > 500)) return { error: 'One of your windows has too much text in it. Please shorten its name.' };
-  const t = cartTotals(windows, delivery.region);
+  const t = cartTotals(windows, delivery.region, delivery.method);
   return {
     order: {
       id: newId(), customer, delivery, packed,
-      installation_requested: delivery.region === 'Auckland' && b.install === true,
+      installation_requested: !pickup && delivery.region === 'Auckland' && b.install === true,
       windows: windows.map(toOrderLine),
       totals: { area_sqm: t.area, minimum_order_top_up: t.topUp, goods_ex_gst: t.goodsEx, freight_ex_gst: t.freight,
         ex_gst: t.exGst, gst: t.gst, total: t.total, goods_inc_gst: t.goodsIncGst, freight_inc_gst: t.freightIncGst, currency: 'NZD' },
@@ -96,7 +98,7 @@ export function buildOrder(body) {
 function toMetadata(o) {
   const t = o.totals, m = {
     order_id: o.id, name: o.customer.name, phone: o.customer.phone,
-    address: o.delivery.address, region: o.delivery.region, install: o.installation_requested ? 'yes' : 'no',
+    address: o.delivery.address, region: o.delivery.region, method: o.delivery.method, install: o.installation_requested ? 'yes' : 'no',
     totals: [t.area_sqm, t.minimum_order_top_up, t.goods_ex_gst, t.freight_ex_gst, t.gst, t.total].join('|'),
     rules: PROVISIONAL ? 'provisional' : 'final', windows: String(o.packed.length),
   };
@@ -123,7 +125,7 @@ export function fromSession(s) {
   return {
     id: m.order_id, test: m.test === 'yes', created: new Date(s.created * 1000).toISOString(), status, provisional_rules: m.rules !== 'final',
     customer: { name: m.name, email: s.customer_details?.email || s.customer_email || '', phone: m.phone },
-    delivery: { address: m.address, region: m.region },
+    delivery: { address: m.address, region: m.region, method: m.method === 'pickup' ? 'pickup' : 'delivery' },
     installation_requested: m.install === 'yes',
     windows, progress,
     totals: { area_sqm: area, minimum_order_top_up: topUp, goods_ex_gst: goodsEx, freight_ex_gst: freightEx, gst, total, currency: 'NZD' },
@@ -188,7 +190,7 @@ app.get('/api/order', async (req, res) => {
   try { o = fromSession(await stripe.checkout.sessions.retrieve(sid)); } catch (e) { console.error('order lookup', e.message); }
   if (!o || o.id !== id) return res.status(404).json({ error: 'Order not found.' });
   res.json({
-    id: o.id, test: o.test, status: o.status, email: o.customer.email, region: o.delivery.region,
+    id: o.id, test: o.test, status: o.status, email: o.customer.email, region: o.delivery.region, pickup: o.delivery.method === 'pickup',
     installation_requested: o.installation_requested, total: o.totals.total, progress: o.progress,
     windows: o.windows.map(w => ({ name: w.window_name, width_mm: w.charged?.width_mm ?? w.width_mm, height_mm: w.charged?.height_mm ?? w.height_mm, review: w.needs_review.length > 0 })),
   });
@@ -222,7 +224,7 @@ app.get('/api/my-orders', async (req, res) => {
   try {
     const orders = (await listOrders(false, email)).filter(o => !o.test);
     res.set('Cache-Control', 'no-store').json({ orders: orders.map(o => ({
-      id: o.id, created: o.created, status: o.status, total: o.totals.total, region: o.delivery.region,
+      id: o.id, created: o.created, status: o.status, total: o.totals.total, region: o.delivery.region, pickup: o.delivery.method === 'pickup',
       installation_requested: o.installation_requested, progress: o.progress,
       windows: o.windows.map(w => ({ name: w.window_name, width_mm: w.charged?.width_mm ?? w.width_mm, height_mm: w.charged?.height_mm ?? w.height_mm,
         series: w.product, colour: w.options.colour })),
@@ -251,8 +253,10 @@ const nzDay = iso => new Date(iso).toLocaleDateString('en-NZ', { timeZone: 'Paci
 const money = v => '$' + (+v || 0).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 // Admin wording for the stages (the customer sees the friendlier labels in stages.js).
 const ADMIN_LABEL = { paid: 'New order', checking: 'Checking measurements', production: 'In production', shipped: 'Shipped', delivered: 'Delivered', on_hold: 'Waiting for customer', cancelled: 'Cancelled' };
+const PICKUP_ADMIN_LABEL = { shipped: 'Ready for pick-up', delivered: 'Picked up' };
+const adminLabel = (id, o) => (o?.delivery.method === 'pickup' && PICKUP_ADMIN_LABEL[id]) || ADMIN_LABEL[id];
 const stageOf = o => o.progress ? o.progress.stage : o.status;
-const pill = o => `<span class="pill pill--${h(stageOf(o))}">${h(o.progress ? ADMIN_LABEL[o.progress.stage] : { awaiting_payment: 'Not paid', expired: 'Expired' }[o.status] || o.status)}</span>`;
+const pill = o => `<span class="pill pill--${h(stageOf(o))}">${h(o.progress ? adminLabel(o.progress.stage, o) : { awaiting_payment: 'Not paid', expired: 'Expired' }[o.status] || o.status)}</span>`;
 const flags = o => [o.test && '<span class="tag tag--test">TEST</span>', o.windows.some(w => w.needs_review.length) && '<span class="tag tag--warn">Check sizes</span>',
   o.installation_requested && '<span class="tag">Install quote</span>', o.payment.amount_mismatch && '<span class="tag tag--warn">Amount mismatch</span>',
   o.windows.some(w => w.charged) && '<span class="tag tag--warn">Rules changed</span>'].filter(Boolean).join('');
@@ -281,7 +285,7 @@ app.get('/admin', requireAdmin, async (req, res) => {
   const rows = shown.map(o => `<a class="ad-row" href="/admin/orders/${h(o.payment.stripe_session)}">
   <div><div class="ad-id">${h(o.id)}</div><div class="ad-sub">${h(nzDate(o.created))}</div>${flags(o)}</div>
   <div><div>${h(o.customer.name)}</div><div class="ad-sub">${h(o.customer.email)}${o.customer.phone && o.customer.phone !== '-' ? ' · ' + h(o.customer.phone) : ''}</div></div>
-  <div><div>${h(o.delivery.region)}</div><div class="ad-sub">${o.windows.length} window${o.windows.length === 1 ? '' : 's'}${o.totals.area_sqm ? ` · ${h(o.totals.area_sqm)} m²` : ''}</div></div>
+  <div><div>${o.delivery.method === 'pickup' ? 'Pick-up' : h(o.delivery.region)}</div><div class="ad-sub">${o.windows.length} window${o.windows.length === 1 ? '' : 's'}${o.totals.area_sqm ? ` · ${h(o.totals.area_sqm)} m²` : ''}</div></div>
   <div>${pill(o)}${o.progress && o.progress.log.length > 1 ? `<div class="ad-sub">since ${h(nzDay(o.progress.log.at(-1).at))}</div>` : ''}</div>
   <div class="ad-total">${money(o.totals.total)}</div></a>`).join('');
   res.set('Cache-Control', 'no-store').send(adminPage(req, 'Orders', `
@@ -342,25 +346,25 @@ ${flash ? `<div class="ad-flash${flash[1]}">${h(flash[0])}</div>` : ''}
 <section class="ad-card"><h2>Customer</h2><dl class="ad-dl">
   <dt>Name</dt><dd>${h(o.customer.name)}</dd><dt>Email</dt><dd><a href="mailto:${h(o.customer.email)}">${h(o.customer.email)}</a></dd>
   <dt>Phone</dt><dd>${o.customer.phone && o.customer.phone !== '-' ? `<a href="tel:${h(o.customer.phone)}">${h(o.customer.phone)}</a>` : '—'}</dd>
-  <dt>Deliver to</dt><dd>${h(o.delivery.address)}<br>${h(o.delivery.region)}</dd>
+  ${o.delivery.method === 'pickup' ? '<dt>Collecting</dt><dd><b>Pick-up</b> from our Rosedale warehouse</dd>' : `<dt>Deliver to</dt><dd>${h(o.delivery.address)}<br>${h(o.delivery.region)}</dd>`}
   <dt>Installation</dt><dd>${o.installation_requested ? 'Quote requested' : 'Fitting it themselves'}</dd></dl></section>
 <section class="ad-card"><h2>Windows (${o.windows.length})</h2>${o.windows.map(win).join('') || '<p class="ad-sub">No windows (test payment).</p>'}</section>
 <section class="ad-card"><h2>Payment</h2><table class="ad-sums">
   <tr><td>Shutters${t.area_sqm ? `, ${h(t.area_sqm)} m²` : ''}</td><td>${money(t.goods_ex_gst)}</td></tr>
   ${t.minimum_order_top_up ? `<tr><td>Includes minimum-order top-up</td><td>${money(t.minimum_order_top_up)}</td></tr>` : ''}
-  <tr><td>Delivery</td><td>${money(t.freight_ex_gst)}</td></tr><tr><td>GST</td><td>${money(t.gst)}</td></tr>
+  <tr><td>${o.delivery.method === 'pickup' ? 'Pick-up' : 'Delivery'}</td><td>${o.delivery.method === 'pickup' ? 'Free' : money(t.freight_ex_gst)}</td></tr><tr><td>GST</td><td>${money(t.gst)}</td></tr>
   <tr><td>Total ${o.status === 'paid' ? 'paid' : ''}</td><td>${money(t.total)}</td></tr></table>
   <p class="ad-sub" style="margin-top:10px">Stripe ${sid}${o.payment.stripe_payment_intent ? ` · ${h(o.payment.stripe_payment_intent)}` : ''} · <a href="/admin/orders/${sid}.json">JSON</a></p></section>
 </div><div>
 ${p ? `<section class="ad-card"><h2>Update progress</h2><form class="ad-form" method="post" action="/admin/orders/${sid}/progress">
-  <label>Stage <span class="ad-sub">(the customer sees “${h(stageInfo(p.stage).label)}”)</span><select class="ad-field" name="stage">${STAGES.map(st => opt(st.id, ADMIN_LABEL[st.id])).join('')}<option disabled>──────────</option>${opt('on_hold', 'Waiting for the customer')}${opt('cancelled', 'Cancelled')}</select></label>
+  <label>Stage <span class="ad-sub">(the customer sees “${h(stageInfo(p.stage, o.delivery.method === 'pickup').label)}”)</span><select class="ad-field" name="stage">${STAGES.map(st => opt(st.id, adminLabel(st.id, o))).join('')}<option disabled>──────────</option>${opt('on_hold', 'Waiting for the customer')}${opt('cancelled', 'Cancelled')}</select></label>
   <label>Note to the customer<textarea class="ad-field" name="note" maxlength="450" placeholder="Shown in their account and in the email. Optional.">${h(p.note)}</textarea></label>
   <label>Carrier<input class="ad-field" type="text" name="carrier" maxlength="40" value="${h(p.tracking?.carrier)}" placeholder="e.g. Mainfreight"></label>
   <label>Tracking number<input class="ad-field" type="text" name="number" maxlength="60" value="${h(p.tracking?.number)}"></label>
   <label>Tracking link<input class="ad-field" type="url" name="url" maxlength="300" value="${h(p.tracking?.url)}" placeholder="https://…"></label>
   <label class="ad-check"><input type="checkbox" name="notify" value="1"${o.test ? '' : ' checked'}> Email the customer about this update</label>
   <div><button class="ad-btn">Save</button></div></form></section>
-<section class="ad-card"><h2>History</h2><ul class="ad-hist">${[...p.log].reverse().map(e => `<li>${h(ADMIN_LABEL[e.stage])}<span>${h(nzDate(e.at))}</span></li>`).join('')}</ul></section>`
+<section class="ad-card"><h2>History</h2><ul class="ad-hist">${[...p.log].reverse().map(e => `<li>${h(adminLabel(e.stage, o))}<span>${h(nzDate(e.at))}</span></li>`).join('')}</ul></section>`
   : `<section class="ad-card"><h2>Not paid</h2><p class="ad-sub">This checkout was ${o.status === 'expired' ? 'never paid and has expired' : 'opened but not paid yet'}.</p></section>`}
 </div></div>`));
 });
@@ -384,7 +388,7 @@ app.post('/admin/orders/:sid/progress', requireAdmin, express.urlencoded({ exten
   } catch (e) { console.error('progress', e.message); return res.status(502).send('Could not save to Stripe: ' + h(e.message)); }
   let done = 'saved';
   if (b.notify === '1' && o.customer.email) {
-    const st = stageInfo(stage), link = `${PUBLIC_URL}/account.html`;
+    const st = stageInfo(stage, o.delivery.method === 'pickup'), link = `${PUBLIC_URL}/account.html`;
     const track = tracking[1] || tracking[2] ? `${tracking[0] || 'Tracking'}${tracking[1] ? ' ' + tracking[1] : ''}${url ? ` — ${url}` : ''}` : '';
     try {
       await mail({ to: o.customer.email, subject: `Your Shutter NZ order ${o.id}: ${st.label}`,

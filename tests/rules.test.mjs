@@ -89,4 +89,8 @@ console.log('gst: consistent');
   assert.equal(c.price, undefined); assert.equal(c.exGst, undefined);
   assert.deepEqual(derive(cleanWindow(win())).finished, derive(win()).finished);
   assert.equal(derive(cleanWindow(win())).exGst, derive(win()).exGst); }
+// pick-up is free, from anywhere
+{ const w = win(); const pu = cartTotals([w], '', 'pickup'); assert.equal(pu.freight, 0); assert.equal(pu.pickup, true); assert.equal(pu.delivers, true);
+  assert.equal(pu.freightIncGst, 0); assert.equal(pu.goodsIncGst, pu.total);
+  assert.equal(cartTotals([w], 'Otago', 'pickup').freight, 0); }
 console.log('freight + clean: ok');

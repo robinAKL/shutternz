@@ -1,6 +1,6 @@
 import {
   PROVISIONAL, RULES, PRICING, SERIES, LOUVRES, RODS, HINGES, STEPS, COLOURS,
-  blankWindow, derive, stepIssues, stepBlocked, orderable, cartTotals, REGIONS, FREIGHT, deliversTo,
+  blankWindow, derive, stepIssues, stepBlocked, orderable, cartTotals, REGIONS, FREIGHT, deliversTo, PICKUP,
 } from './rules.js';
 import { createViewer } from './viewer.js';
 
@@ -37,7 +37,9 @@ let cfg = draft?.cfg || blankWindow();
 }
 let step = draft?.step || 0, reached = draft?.reached || 0;
 let view = 'wizard', editing = draft?.editing || false;
-let customer = { name: '', email: '', phone: '', address: '', region: '', install: false, ...load('snz.customer', {}) };
+let customer = { name: '', email: '', phone: '', address: '', region: '', install: false, method: 'delivery', ...load('snz.customer', {}) };
+const pickingUp = () => customer.method === 'pickup';
+const totalsFor = () => cartTotals(cart, customer.region, customer.method);
 let me = { email: null };
 const AKL = FREIGHT.auckland;
 const DELIVERY_NOTE = `Delivery in Auckland is ${money(AKL.perSqm)} per m² of shutters, ${money(AKL.min)} at least (plus GST)`;
@@ -209,7 +211,8 @@ function totalsTable(t) {
   return `<table class="spec"><tbody>
     <tr><th>${t.lines.length} window${t.lines.length === 1 ? '' : 's'}, ${t.area.toFixed(2)} m²</th><td class="num">${money(t.goodsEx - t.topUp)}</td></tr>
     ${t.topUp ? `<tr><th>Minimum order of ${PRICING.minAreaOrder} m²</th><td class="num">${money(t.topUp)}</td></tr>` : ''}
-    <tr><th>${t.freight !== null ? `Delivery to ${esc(customer.region)}` : customer.region && view === 'checkout' ? `Delivery to ${esc(customer.region)}` : 'Delivery, Auckland only for now'}</th><td class="num">${t.freight !== null ? money(t.freight) : customer.region && view === 'checkout' ? 'Not online yet' : `${money(AKL.perSqm)} / m², min ${money(AKL.min)}`}</td></tr>
+    ${t.pickup ? `<tr><th>Pick up from ${esc(PICKUP.short)}</th><td class="num">Free</td></tr>`
+      : `<tr><th>${t.freight !== null ? `Delivery to ${esc(customer.region)}` : customer.region && view === 'checkout' ? `Delivery to ${esc(customer.region)}` : 'Delivery in Auckland, or free pick-up'}</th><td class="num">${t.freight !== null ? money(t.freight) : customer.region && view === 'checkout' ? 'Not online yet' : `${money(AKL.perSqm)} / m², min ${money(AKL.min)}`}</td></tr>`}
     <tr><th>GST 15%</th><td class="num">${money(t.gst)}</td></tr>
   </tbody><tfoot><tr><th>Total</th><td class="num">${money(t.total)}</td></tr></tfoot></table>`;
 }
@@ -226,19 +229,22 @@ const views = {
       </article>`; }).join('')}</div>${totalsTable(t)}`;
   },
   checkout: () => {
-    const t = cartTotals(cart, customer.region), far = customer.region && !t.delivers;
-    const miss = k => triedSubmit && !String(customer[k] || '').trim() && (!far || ENQUIRY_LABELS[k]);
+    const t = totalsFor(), far = !t.pickup && customer.region && !t.delivers;
+    const miss = k => triedSubmit && !String(customer[k] || '').trim() && (far ? ENQUIRY_LABELS[k] : pickingUp() ? PICKUP_LABELS[k] : LABELS[k]);
     const locked = k => k === 'email' && me.email;   // signed in: the order goes to that email
     const inp = (k, label, type = 'text', cls = '', ac = '') => `<label class="${cls}">${label}<input class="field" type="${type}" data-c="${k}" autocomplete="${ac}" value="${esc(locked(k) ? me.email : customer[k])}"${locked(k) ? ' readonly title="You are signed in with this email"' : ''}${miss(k) ? ' aria-invalid="true" style="border-color:var(--bad)"' : ''} /></label>`;
     return `<p class="kicker">Checkout</p><h1 class="h">Where is it <em>going?</em></h1>
       ${notice ? `<p class="note">${esc(notice)}</p>` : ''}
       ${me.email ? '' : `<p class="fine">Have an account? <a href="login.html?next=${encodeURIComponent('/design.html?checkout=1')}">Sign in</a> to see this order in your account later. Or just carry on.</p>`}
-      <p class="lede">We deliver in Auckland for now, and delivery to the rest of New Zealand is coming soon. Fit them yourself with our <a href="install.html" target="_blank" rel="noopener">step-by-step 3D guide</a>, or book our installers.</p>
-      <div class="form"><label class="full">Region<select class="field" data-c="region"${miss('region') ? ' style="border-color:var(--bad)"' : ''}><option value="">Choose a region</option>${REGIONS.map(([r]) => `<option value="${esc(r)}"${r === customer.region ? ' selected' : ''}>${esc(r)}${deliversTo(r) ? '' : ' (coming soon)'}</option>`).join('')}</select></label>
-        ${far ? `<p class="note note--review full"><b>We do not deliver to ${esc(customer.region)} online yet.</b> Delivery outside Auckland is coming soon. Leave your details and a message, and we will get back to you about getting your shutters to you. Your cart stays saved.</p>` : ''}
-        ${inp('name', 'Full name', 'text', '', 'name')}${inp('phone', 'Phone', 'tel', '', 'tel')}${inp('email', 'Email', 'email', 'full', 'email')}${far ? '' : inp('address', 'Delivery address', 'text', 'full', 'street-address')}
+      <p class="lede">We deliver across Auckland, or you can pick up free from our Rosedale warehouse. Delivery to the rest of New Zealand is coming soon. Fit them yourself with our <a href="install.html" target="_blank" rel="noopener">step-by-step 3D guide</a>, or book our installers.</p>
+      <div class="form"><div class="full choice" role="radiogroup" aria-label="Delivery or pick-up">
+          <label class="check"><input type="radio" name="method" data-c="method" value="delivery"${pickingUp() ? '' : ' checked'} /><span><b style="font-weight:500">Deliver to my address in Auckland</b><br><span class="fine">${money(AKL.perSqm)} per m², at least ${money(AKL.min)} (plus GST).</span></span></label>
+          <label class="check"><input type="radio" name="method" data-c="method" value="pickup"${pickingUp() ? ' checked' : ''} /><span><b style="font-weight:500">Pick up from our warehouse: free</b><br><span class="fine">${esc(PICKUP.address)}. We email you when your order is ready.</span></span></label></div>
+        ${pickingUp() ? '' : `<label class="full">Region<select class="field" data-c="region"${miss('region') ? ' style="border-color:var(--bad)"' : ''}><option value="">Choose a region</option>${REGIONS.map(([r]) => `<option value="${esc(r)}"${r === customer.region ? ' selected' : ''}>${esc(r)}${deliversTo(r) ? '' : ' (coming soon)'}</option>`).join('')}</select></label>`}
+        ${far ? `<p class="note note--review full"><b>We do not deliver to ${esc(customer.region)} online yet.</b> Delivery outside Auckland is coming soon. Leave your details and a message, and we will get back to you about getting your shutters to you. Or choose free pick-up from our Rosedale warehouse above. Your cart stays saved.</p>` : ''}
+        ${inp('name', 'Full name', 'text', '', 'name')}${inp('phone', 'Phone', 'tel', '', 'tel')}${inp('email', 'Email', 'email', 'full', 'email')}${far || pickingUp() ? '' : inp('address', 'Delivery address', 'text', 'full', 'street-address')}
         ${far ? `<label class="full">Message<textarea class="field" data-c="message" rows="3" placeholder="Your suburb or town, and anything we should know.">${esc(customer.message || '')}</textarea></label>` : ''}</div>
-      ${customer.region === 'Auckland' ? `<label class="check"><input type="checkbox" data-c="install"${customer.install ? ' checked' : ''} /><span><b style="font-weight:500">I’d like you to install them.</b><br><span class="fine">Installation is charged separately. We will send you a quote with your order confirmation. Leave this unticked to fit them yourself with our 3D guide.</span></span></label>`
+      ${!pickingUp() && customer.region === 'Auckland' ? `<label class="check"><input type="checkbox" data-c="install"${customer.install ? ' checked' : ''} /><span><b style="font-weight:500">I’d like you to install them.</b><br><span class="fine">Installation is charged separately. We will send you a quote with your order confirmation. Leave this unticked to fit them yourself with our 3D guide.</span></span></label>`
         : ''}
       ${enquirySent && far ? `<p class="note note--ok">Thanks, we have your message and will be in touch soon.</p>` : ''}
       ${triedSubmit && missing(far).length ? `<p class="note note--error">Please fill in: ${missing(far).join(', ')}.</p>` : ''}
@@ -249,7 +255,8 @@ const views = {
 };
 const LABELS = { name: 'full name', phone: 'phone', email: 'email', address: 'delivery address', region: 'region' };
 const ENQUIRY_LABELS = { region: 'region', name: 'full name', email: 'email' };
-const missing = (far = false) => { const l = far ? ENQUIRY_LABELS : LABELS; return Object.keys(l).filter(k => !String(customer[k] || '').trim()).map(k => l[k]); };
+const PICKUP_LABELS = { name: 'full name', phone: 'phone', email: 'email' };
+const missing = (far = false) => { const l = far ? ENQUIRY_LABELS : pickingUp() ? PICKUP_LABELS : LABELS; return Object.keys(l).filter(k => !String(customer[k] || '').trim()).map(k => l[k]); };
 
 /* Regions we do not deliver to yet: the cart and details come to us by email. */
 async function sendEnquiry() {
@@ -269,8 +276,8 @@ async function submitOrder() {
     body: JSON.stringify({
       windows: cart,
       customer: { name: customer.name, email: customer.email, phone: customer.phone },
-      delivery: { address: customer.address, region: customer.region },
-      install: customer.region === 'Auckland' && customer.install,
+      delivery: pickingUp() ? { method: 'pickup' } : { method: 'delivery', address: customer.address, region: customer.region },
+      install: !pickingUp() && customer.region === 'Auckland' && customer.install,
     }),
   });
   const data = await res.json().catch(() => ({}));
@@ -290,9 +297,9 @@ function barHtml(d) {
       ? b('add', editing ? 'Save changes' : 'Add to cart', { disabled: !orderable(d) })
       : b('next', 'Next', { disabled: stepBlocked(d, step) })}</div>`;
   }
-  const t = cartTotals(cart, view === 'checkout' ? customer.region : ''), price = `<div class="bar__price"><b>${money(t.total)}</b><span>${cart.length} window${cart.length === 1 ? '' : 's'} · incl. GST</span></div>`;
+  const t = view === 'checkout' ? totalsFor() : cartTotals(cart), price = `<div class="bar__price"><b>${money(t.total)}</b><span>${cart.length} window${cart.length === 1 ? '' : 's'} · incl. GST</span></div>`;
   if (view === 'cart') return `${cart.length ? price : '<div></div>'}<div class="bar__nav">${b('new', cart.length ? 'Add another window' : 'Design a window', { line: !!cart.length })}${cart.length ? b('checkout', 'Checkout') : ''}</div>`;
-  if (view === 'checkout') return `${price}<div class="bar__nav">${b('cart', 'Back to cart', { line: true })}${customer.region && !t.delivers
+  if (view === 'checkout') return `${price}<div class="bar__nav">${b('cart', 'Back to cart', { line: true })}${!t.pickup && customer.region && !t.delivers
       ? b('enquire', enquiring ? 'Sending…' : enquirySent ? 'Message sent' : 'Send enquiry', { disabled: enquiring || enquirySent })
       : b('submit', paying ? 'Opening payment…' : `Pay ${money(t.total)}`, { disabled: paying })}</div>`;
   return '';
@@ -344,7 +351,7 @@ const getPath = path => { const [a, i] = path.split('.'); return i === undefined
 
 panel.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.c) { customer[t.dataset.c] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.c === 'region' || t.type === 'checkbox') render(); return; }
+  if (t.dataset.c) { customer[t.dataset.c] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.c === 'region' || t.dataset.c === 'method' || t.type === 'checkbox') render(); return; }
   if (!t.dataset.f) return;
   const f = t.dataset.f;
   if (f === 'name') cfg.name = t.value;

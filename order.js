@@ -36,8 +36,8 @@ async function check(tries = 0) {
     <p class="lede">We have received your payment of ${money(o.total)}. A receipt is on its way to ${esc(o.email)}.</p>
     <table class="spec"><tbody>${o.windows.map(w => `<tr><th>${esc(w.name)}</th><td class="num">${w.width_mm} × ${w.height_mm} mm</td></tr>`).join('')}</tbody></table>
     <h2 class="q__t">What happens next</h2>
-    ${timelineHtml(o.progress, esc)}
-    <p class="fine">We email you at every step${review ? ', and some of your measurements need a quick confirmation, so we will be in touch soon' : ''}. We deliver to your door in ${esc(o.region)}${o.installation_requested ? ', and send you a quote for installation' : ', and our <a href="install.html">step-by-step 3D guide</a> walks you through fitting them'}.</p>
+    ${timelineHtml(o.progress, esc, o.pickup)}
+    <p class="fine">We email you at every step${review ? ', and some of your measurements need a quick confirmation, so we will be in touch soon' : ''}. ${o.pickup ? 'When your order is ready, collect it free from 24B Parkway Drive, Rosedale, Auckland' : `We deliver to your door in ${esc(o.region)}`}${o.installation_requested ? ', and send you a quote for installation' : ', and our <a href="install.html">step-by-step 3D guide</a> walks you through fitting them'}.</p>
     <p><a class="btn" href="index.html" style="text-decoration:none;display:inline-block">Back to home</a></p>
     <p class="fine">Sign in with ${esc(o.email)} at any time to <a href="account.html">see your orders</a>.</p>`;
 }

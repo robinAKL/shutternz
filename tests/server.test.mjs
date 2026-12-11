@@ -62,6 +62,10 @@ try {
   assert.match(buildOrder({ ...good, windows: Array(31).fill(win()) }).error, /30 windows/);
     assert.equal(buildOrder({ ...good, install: true, delivery: { address: 'x', region: 'Auckland' } }).order.installation_requested, true);
 
+  // pick-up: no address needed, no delivery charge, no installation, any region
+  { const pu = buildOrder({ ...good, install: true, delivery: { method: 'pickup' } }).order;
+    assert.equal(pu.delivery.method, 'pickup'); assert.match(pu.delivery.address, /Rosedale/); assert.equal(pu.totals.freight_ex_gst, 0);
+    assert.equal(pu.installation_requested, false); assert.equal(pu.totals.total, Math.round(1076.7 * 1.15 * 100) / 100); }
   // a window survives the trip through Stripe metadata, and fits in 500 characters
   for (const w of [win(), win({ fit: 'outside', series: 'prime', colour: 'Golden Oak 61', heights: ['2300', '2300', '2301'], name: 'x'.repeat(40) })]) {
     const p = packWindow({ ...w, colour: w.colour }); assert.ok(p.length <= 500, `${p.length} chars`);
@@ -190,6 +194,17 @@ try {
   assert.deepEqual(q.to, ['boss@example.com', 'second@example.com']); assert.equal(q.replyTo, 'kiri@example.com');
   assert.match(q.subject, /Kiri · Otago/); assert.match(q.text, /Dunedin, 3 windows/); assert.match(q.text, /Lounge: 1617 × 1797 mm/);
   assert.equal((await post('/api/enquiry', { name: 'Kiri', email: 'kiri@example.com' })).status, 429);   // no repeats within a minute
+  // a pick-up order through Stripe: one line, labelled as pick-up for the customer and the admin
+  { const r = await post('/api/checkout', { ...good, delivery: { method: 'pickup' } }); assert.equal(r.status, 200);
+    assert.equal(created.line_items.length, 1); assert.equal(created.metadata.method, 'pickup');
+    const sid = [...sessions.keys()].pop(); Object.assign(sessions.get(sid), { payment_status: 'paid', status: 'complete' });
+    const o = await (await get(`/api/order?id=${created.metadata.order_id}&session_id=${sid}`)).json(); assert.equal(o.pickup, true);
+    const n = mails.length;
+    await fetch(`${base}/admin/orders/${sid}/progress`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded', cookie: A.h() }, body: new URLSearchParams({ stage: 'shipped', notify: '1' }) });
+    assert.match(mails.at(-1).subject, /Ready to pick up/); assert.equal(mails.length, n + 1);
+    const page = await (await get(`/admin/orders/${sid}`, {}, A)).text(); assert.match(page, /Ready for pick-up/); assert.match(page, /Pick-up/);
+    const { timelineHtml } = await import('../stages.js');
+    assert.match(timelineHtml({ stage: 'shipped', log: [{ stage: 'paid', at: new Date().toISOString() }], note: '', tracking: null }, String, true), /Ready to pick up/); }
   // sign out
   await post('/api/auth/logout', {}, cust.j); assert.deepEqual(await (await get('/api/me', {}, cust.j)).json(), { email: null });
   // private files stay private

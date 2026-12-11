@@ -191,3 +191,7 @@ body.page { overflow: auto; }
 .track__step--now::before { border-color: var(--oak); background: var(--oak); box-shadow: 0 0 0 4px rgba(176, 138, 92, .2); }
 .track--off .track__step::before { opacity: .5; }
 .note a { color: inherit; }
+
+/* ---------- delivery or pick-up ---------- */
+.choice { display: grid; gap: 8px; }
+.choice .check { margin: 0; }
