@@ -93,4 +93,13 @@ console.log('gst: consistent');
 { const w = win(); const pu = cartTotals([w], '', 'pickup'); assert.equal(pu.freight, 0); assert.equal(pu.pickup, true); assert.equal(pu.delivers, true);
   assert.equal(pu.freightIncGst, 0); assert.equal(pu.goodsIncGst, pu.total);
   assert.equal(cartTotals([w], 'Otago', 'pickup').freight, 0); }
+// louvre layout matches the factory drawings (SS109)
+{ const { louvreSection, LOUVRE_SPEC } = await import('../rules.js');
+  const p1 = louvreSection(1111, 89, { railStart: true, railEnd: true });
+  assert.equal(p1.count, 12); assert.ok(Math.abs(p1.rail - 103.91) < 0.2); assert.ok(Math.abs(p1.centres.at(-1) - p1.centres[0] - 848.2) < 0.5);
+  const p2 = louvreSection((2210 - 72.6) / 2, 114, { railStart: true });
+  assert.equal(p2.count, 9); assert.ok(Math.abs(p2.rail - 158.16) < 0.2);
+  // closed louvres overlap each other and lap onto the rails: no light gap
+  for (const [mm, { pitch, clear }] of Object.entries(LOUVRE_SPEC)) { const half = mm / 2 * Math.sin(1.36); assert.ok(2 * half > pitch && half > clear, mm); }
+  for (const mm of [63, 76, 89, 114]) for (let len = 300; len < 2400; len += 37) { const r = louvreSection(len, mm, { railStart: true, railEnd: true }); if (r.count) assert.ok(r.rail >= 76 - 1e-9, `${mm} ${len}`); } }
 console.log('freight + clean: ok');

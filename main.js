@@ -10,6 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { louvreSection } from './rules.js';
 
 /* =========================================================================
    Shutter NZ — light, architectural 3D site.
@@ -223,7 +224,7 @@ function louvreGeo(mm, length) {
 
 /* ------------------------------ Shutter ------------------------------- */
 // A shutter: frame + N panels (bifold pairs hinge from each side) + instanced louvres.
-const SW = 0.05, SD = 0.032, RH = 0.1, MH = 0.09, FW = 0.06, FD = 0.045;
+const SW = 0.0508, SD = 0.032, RH = 0.1, MH = 0.0726, FW = 0.06, FD = 0.045;
 function makeShutter({ W, H, panels, midY = null }) {
   const group = new THREE.Group();
   const sh = { group, W, H, panels, midY, pivots: [], panelData: [], parts: [], mm: 89 };
@@ -256,9 +257,11 @@ function makeShutter({ W, H, panels, midY = null }) {
         const st = new THREE.Mesh(stG, MATS.stile); st.position.set(cx + s * (pw / 2 - SW / 2), 0, 0);
         add(pivot, st, 'stile', new THREE.Vector3(out * 0.1 + s * 0.12, 0, 0.18));
       }
+      const rails = [];
       for (const s of [-1, 1]) {
         const r = new THREE.Mesh(rG, MATS.rail); r.position.set(cx, s * (H / 2 - RH / 2 - 0.003), 0);
         add(pivot, r, 'rail', new THREE.Vector3(out * 0.1, s * 0.14, 0.3));
+        rails.push({ s, part: sh.parts.at(-1) });   // heights are set with the louvres
       }
       if (midY !== null) { const m = new THREE.Mesh(mG, MATS.rail); m.position.set(cx, midY, 0); add(pivot, m, 'rail', new THREE.Vector3(out * 0.1, 0, 0.34)); }
       if (j === 0) {
@@ -271,7 +274,7 @@ function makeShutter({ W, H, panels, midY = null }) {
           add(pivot, lf, 'hinge', new THREE.Vector3(side * 0.28, 0, 0.1));
         }
       }
-      sh.panelData.push({ pivot, cx, out, inst: null, bases: [] });
+      sh.panelData.push({ pivot, cx, out, inst: null, bases: [], rails });
     }
   }
   sh.louvreLen = pw - 2 * SW + 0.004;
@@ -280,25 +283,33 @@ function makeShutter({ W, H, panels, midY = null }) {
 const dummy = new THREE.Object3D();
 function buildLouvres(sh, mm) {
   sh.mm = mm;
-  const pitch = (mm - 12) / 1000, H = sh.H;
-  const sections = sh.midY === null ? [[-H / 2 + RH, H / 2 - RH]] : [[-H / 2 + RH, sh.midY - MH / 2], [sh.midY + MH / 2, H / 2 - RH]];
+  const H = sh.H, M = 1000;
+  // Sections between fixed edges; the top and bottom rails grow to take up what the louvres leave.
+  const sections = sh.midY === null
+    ? [{ a: -H / 2, b: H / 2, railStart: true, railEnd: true }]
+    : [{ a: -H / 2, b: sh.midY - MH / 2, railStart: true }, { a: sh.midY + MH / 2, b: H / 2, railEnd: true }];
+  const laid = sections.map(sec => ({ ...sec, ...louvreSection((sec.b - sec.a) * M, mm, sec) }));
+  const railH = { [-1]: laid[0].rail / M, [1]: laid.at(-1).rail / M };
   const geo = louvreGeo(mm, sh.louvreLen);
   let perPanel = 0;
   for (const pd of sh.panelData) {
     if (pd.inst) { pd.pivot.remove(pd.inst); pd.inst.dispose(); }
-    pd.bases = [];
-    for (const [a, b] of sections) {
-      const n = Math.floor((b - a - 0.012) / pitch), mid = (a + b) / 2;
-      for (let i = 0; i < n; i++) pd.bases.push({ x: pd.cx, y: mid + (i - (n - 1) / 2) * pitch, i: pd.bases.length });
+    for (const { s, part } of pd.rails) {
+      part.mesh.scale.y = railH[s] / RH;
+      part.home.y = s * (H / 2 - railH[s] / 2 - 0.002);
     }
+    pd.bases = [];
+    for (const sec of laid) for (const c of sec.centres) pd.bases.push({ x: pd.cx, y: sec.a + c / M, i: pd.bases.length });
     perPanel = pd.bases.length;
     pd.inst = new THREE.InstancedMesh(geo, MATS.louvre, pd.bases.length);
     pd.inst.castShadow = pd.inst.receiveShadow = true;
     pd.inst.frustumCulled = false;
     pd.pivot.add(pd.inst);
   }
+  sh.lastExplode = null;            // re-place the resized rails
   sh.perPanel = perPanel;
-  sh.pitch = pitch;
+  sh.pitch = laid[0].pitch / M;
+  sh.railMM = Math.round(laid[0].rail);
 }
 function poseShutter(sh, { open, explode = 0, swing = 0, time = 0 }) {
   const tilt = (1 - open) * 1.36;
@@ -782,13 +793,13 @@ document.querySelectorAll('.dark').forEach(el => ScrollTrigger.create({ trigger:
   const readout = document.getElementById('louvreReadout');
   const setMM = mm => {
     buildLouvres(studioShutter, mm); for (const sh of roomShutters) buildLouvres(sh, mm);
-    readout.textContent = `${mm} mm louvre · ${studioShutter.perPanel} blades in this panel`;
+    readout.textContent = `${mm} mm louvre · ${studioShutter.perPanel} blades · ${studioShutter.railMM} mm top and bottom rails`;
   };
   document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.seg button').forEach(x => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-checked', String(x === b)); });
     setMM(+b.dataset.louvre);
   }));
-  readout.textContent = `89 mm louvre · ${studioShutter.perPanel} blades in this panel`;
+  readout.textContent = `89 mm louvre · ${studioShutter.perPanel} blades · ${studioShutter.railMM} mm top and bottom rails`;
 }
 
 // ranges

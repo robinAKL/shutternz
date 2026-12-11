@@ -76,6 +76,30 @@ export const SERIES = [
 ];
 
 export const LOUVRES = [63, 76, 89, 114];
+
+/* Louvre spacing, from the factory's panel drawings (SS109). `pitch` is
+   centre to centre; `clear` is from a rail's edge to the nearest louvre's
+   centre, so a closed louvre laps onto the rail and no light gets through.
+   Rails take up whatever the louvres leave: they are never under `min`
+   (the factory gives no warranty below it); a mid rail is a fixed 72.6. */
+export const LOUVRE_SPEC = {
+  63: { pitch: 51.5, clear: 14.5 }, 76: { pitch: 64.5, clear: 21 },
+  89: { pitch: 77.1, clear: 27.5 }, 114: { pitch: 102.85, clear: 43.9 },
+};
+export const RAILS = { min: 76, mid: 72.6, stile: 50.8 };
+/* Louvres in one section of a panel, `len` mm between fixed edges (the
+   panel's edge or a mid rail's). Rails at the start and/or end grow to
+   take up the rest, shared equally. Returns centres measured from the
+   section's start. */
+export function louvreSection(len, louvre, { railStart = false, railEnd = false, minRail = RAILS.min } = {}) {
+  const { pitch, clear } = LOUVRE_SPEC[louvre] || LOUVRE_SPEC[89];
+  const rails = +railStart + +railEnd, free = len - rails * minRail - 2 * clear;
+  const count = free < 0 ? 0 : Math.floor(free / pitch) + 1;
+  if (!count) return { count, pitch, rail: rails ? len / rails : 0, centres: [] };
+  const rest = len - (count - 1) * pitch - 2 * clear;
+  const rail = rails ? rest / rails : 0, first = (railStart ? rail : rails ? 0 : rest / 2) + clear;
+  return { count, pitch, rail, centres: Array.from({ length: count }, (_, i) => first + i * pitch) };
+}
 export const RODS = [
   { id: 'Front Centre', label: 'Centre rod', note: 'The classic look. A slim rod down the middle of each panel.' },
   { id: 'Front Side', label: 'Side rod', note: 'The rod sits to one side for a clearer view.' },

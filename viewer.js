@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { louvreSection, RAILS, LOUVRE_SPEC } from './rules.js';
 
 /* =========================================================================
    The customer's window, to scale: a wall with a recess, the window behind
@@ -8,7 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
    All inputs are millimetres; the scene is in metres.
    ========================================================================= */
 
-const FW = 0.038, FD = 0.045, SD = 0.03, TP = 0.026, MH = 0.09;
+const FW = 0.038, FD = 0.045, SD = 0.03, TP = 0.026, MH = 0.0726;
 const mm = v => v / 1000;
 
 function skyTexture() {
@@ -154,10 +155,26 @@ export function createViewer(canvas, labelEl) {
     }
     const n = m.hinges.length, iw = fw - 2 * FW, ih = fh - 2 * FW;
     const pw = (iw - m.tAfter.length * TP) / n, pv = pw - 0.004;
-    const SW = Math.min(0.05, pv * 0.2), RH = Math.min(0.1, ih * 0.12);
-    const bw = mm(m.louvre), pitch = bw - 0.012, len = pv - 2 * SW - 0.002;
+    const SW = Math.min(0.0508, pv * 0.2);
+    const bw = mm(m.louvre), len = pv - 2 * SW - 0.002;
     const mids = m.midrails.map(y => mm(y) - fh / 2).sort((a, b) => a - b);
-    const sections = []; { let a = -ih / 2 + RH; for (const y of mids) { sections.push([a, y - MH / 2]); a = y + MH / 2; } sections.push([a, ih / 2 - RH]); }
+    // Sections between fixed edges (panel ends, mid rails); top and bottom rails take up what the louvres leave.
+    const edges = [-ih / 2, ...mids.flatMap(y => [y - MH / 2, y + MH / 2]), ih / 2];
+    // A section between two mid rails has no rail to take up the rest, so the factory nudges the
+    // upper mid rail down until the louvres fit exactly; the top section takes up the difference.
+    for (let i = 2; i < edges.length - 2; i += 2) {
+      const L = louvreSection((edges[i + 1] - edges[i]) * 1000, m.louvre);
+      if (!L.count) continue;
+      const snug = ((L.count - 1) * L.pitch + 2 * LOUVRE_SPEC[m.louvre].clear) / 1000, shift = edges[i + 1] - edges[i] - snug;
+      for (let j = i + 1; j < edges.length - 1; j++) edges[j] -= shift;
+    }
+    const sections = [];
+    for (let i = 0; i < edges.length; i += 2) {
+      const a = edges[i], b = edges[i + 1], railStart = i === 0, railEnd = i === edges.length - 2;
+      const L = louvreSection((b - a) * 1000, m.louvre, { railStart, railEnd, minRail: Math.min(RAILS.min, ih * 120) });
+      const lo = a + (railStart ? L.rail / 1000 : 0), hi = b - (railEnd ? L.rail / 1000 : 0);
+      sections.push({ a, b, lo, hi, centres: L.centres.map(c => a + c / 1000), rail: L.rail / 1000, railStart, railEnd });
+    }
     let x = -iw / 2;
     m.hinges.forEach((hinge, i) => {
       const dir = hinge === 'L' ? 1 : -1;
@@ -165,15 +182,18 @@ export function createViewer(canvas, labelEl) {
       const cx = dir * pw / 2;
       for (const s of [-1, 1]) {
         box(pivot, M.shutter, SW, ih - 0.004, SD, cx + s * (pv / 2 - SW / 2), 0, 0);
-        box(pivot, M.shutter, pv - 2 * SW, RH, SD * 0.94, cx, s * (ih / 2 - RH / 2 - 0.002), 0);
       }
-      for (const y of mids) box(pivot, M.shutter, pv - 2 * SW, MH, SD * 0.94, cx, y, 0);
+      for (const sec of sections) {
+        if (sec.railStart) box(pivot, M.shutter, pv - 2 * SW, sec.rail, SD * 0.94, cx, -ih / 2 + sec.rail / 2 + 0.002, 0);
+        if (sec.railEnd) box(pivot, M.shutter, pv - 2 * SW, sec.rail, SD * 0.94, cx, ih / 2 - sec.rail / 2 - 0.002, 0);
+      }
+      for (let j = 1; j < edges.length - 1; j += 2) box(pivot, M.shutter, pv - 2 * SW, MH, SD * 0.94, cx, edges[j] + MH / 2, 0);
       const bases = [];
-      for (const [a, b] of sections) {
-        const k = Math.max(0, Math.floor((b - a - 0.004) / pitch)), mid = (a + b) / 2;
-        for (let q = 0; q < k; q++) bases.push(mid + (q - (k - 1) / 2) * pitch);
-        if (k && m.rod === 'Front Centre') box(pivot, M.shutter, 0.012, b - a - 0.03, 0.008, cx, mid, SD / 2 + 0.014);
-        if (k && m.rod === 'Front Side') box(pivot, M.shutter, 0.012, b - a - 0.03, 0.008, cx + dir * (len / 2 - 0.035), mid, SD / 2 + 0.014);
+      for (const { lo, hi, centres } of sections) {
+        bases.push(...centres);
+        const k = centres.length, mid = (lo + hi) / 2;
+        if (k && m.rod === 'Front Centre') box(pivot, M.shutter, 0.012, hi - lo - 0.03, 0.008, cx, mid, SD / 2 + 0.014);
+        if (k && m.rod === 'Front Side') box(pivot, M.shutter, 0.012, hi - lo - 0.03, 0.008, cx + dir * (len / 2 - 0.035), mid, SD / 2 + 0.014);
       }
       if (bases.length && len > 0.02) {
         const inst = new THREE.InstancedMesh(louvreGeo, M.shutter, bases.length);
