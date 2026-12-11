@@ -137,6 +137,12 @@ export function fromSession(s) {
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', true);
+const CANONICAL_HOST = new URL(PUBLIC_URL).host;
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === 'production' && req.hostname !== CANONICAL_HOST && (req.method === 'GET' || req.method === 'HEAD'))
+    return res.redirect(301, PUBLIC_URL + req.originalUrl);
+  next();
+});
 app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/config', (req, res) => res.json({ payments: !!stripe }));
@@ -396,15 +402,23 @@ ${track ? `<p>${h(tracking[0] || 'Tracking')}${tracking[1] ? ' ' + h(tracking[1]
 
 /* ------------------------------- static ------------------------------- */
 // Only top-level page files are public; source, tests and docs never are.
-const PUBLIC = /^\/[\w-]+\.(html|js|css)$/;
+const PUBLIC = /^\/[\w-]+\.(html|js|css|txt|xml|svg|png)$/;
 const PRIVATE = new Set(['/server.js', '/auth.js']);
-app.get('/', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(ROOT, 'index.html')));
+// Guide pages live at clean URLs (/plantation-shutters-auckland); their .html address redirects there.
+export const GUIDES = new Set(['plantation-shutters-auckland', 'plantation-shutters-cost-nz', 'how-to-measure-for-shutters', 'shutters-faq', 'zh']);
+const send = (res, file, next) => res.set('Cache-Control', 'no-cache').sendFile(path.join(ROOT, file), err => err && next());
+app.get('/', (req, res, next) => send(res, 'index.html', next));
+app.get('/index.html', (req, res) => res.redirect(301, '/'));
+app.get(/^\/([\w-]+)$/, (req, res, next) => GUIDES.has(req.params[0]) ? send(res, req.params[0] + '.html', next) : next());
 app.get(PUBLIC, (req, res, next) => {
   if (PRIVATE.has(req.path)) return next();
-  res.set('Cache-Control', 'no-cache');   // revalidated by ETag, so a deploy is picked up at once
-  res.sendFile(path.join(ROOT, req.path), err => err && next());
+  const guide = req.path.match(/^\/([\w-]+)\.html$/);
+  if (guide && GUIDES.has(guide[1])) return res.redirect(301, '/' + guide[1]);
+  send(res, req.path, next);
 });
-app.use((req, res) => res.status(404).send('Not found'));
+app.use((req, res) => res.status(404).send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Page not found — Shutter NZ</title>
+<link rel="stylesheet" href="/design.css"><body class="page"><main class="doc"><p class="kicker">404</p><h1 class="h">This page <em>is not here.</em></h1>
+<p class="lede">Try <a href="/">the home page</a>, <a href="/plantation-shutters-auckland">plantation shutters in Auckland</a> or <a href="/design.html">design your shutters</a>.</p></main></body></html>`));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const key = process.env.STRIPE_SECRET_KEY || '';

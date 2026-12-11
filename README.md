@@ -73,3 +73,14 @@ Environment: `AUTH_SECRET` (signs the sign-in cookie), `ADMIN_EMAILS`
 `MAIL_FROM` (default `Shutter NZ <no-reply@shutternz.com>`). Without
 `RESEND_API_KEY`, codes are printed to the log in development and sign-in is
 off in production.
+
+## Search (SEO and AI search)
+
+Guide pages (`/plantation-shutters-auckland`, `/plantation-shutters-cost-nz`,
+`/how-to-measure-for-shutters`, `/shutters-faq`, `/zh`) are built by
+`python tools/build-guides.py`; edit the text there, rebuild, and commit the
+HTML. Prices quoted in them come from `rules.js`, so update both together.
+`robots.txt`, `sitemap.xml` and `llms.txt` are hand-written. The server keeps
+one address per page: `www` and `shutternz.fly.dev` redirect to
+`https://shutternz.com`, and guide pages' `.html` addresses redirect to the
+clean URL.

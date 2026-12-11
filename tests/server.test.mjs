@@ -32,6 +32,19 @@ try {
     ['/docs/ecommerce-design.md', 404], ['/node_modules/stripe/package.json', 404], ['/tests/server.test.mjs', 404], ['/..%2fserver.js', 404]])
     assert.equal((await get(p)).status, code, p);
 
+  // search: guide pages at clean URLs, .html redirects there, crawl files served, a real 404
+  for (const g of ['plantation-shutters-auckland', 'plantation-shutters-cost-nz', 'how-to-measure-for-shutters', 'shutters-faq', 'zh']) {
+    const r = await get('/' + g); assert.equal(r.status, 200, g); const t = await r.text();
+    assert.match(t, new RegExp(`<link rel="canonical" href="https://shutternz.com/${g}" />`));
+    const rd = await get(`/${g}.html`, { redirect: 'manual' }); assert.equal(rd.status, 301); assert.equal(rd.headers.get('location'), '/' + g);
+  }
+  assert.equal((await get('/index.html', { redirect: 'manual' })).status, 301);
+  for (const f of ['/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/guide.css']) assert.equal((await get(f)).status, 200, f);
+  assert.match(await (await get('/robots.txt')).text(), /Sitemap: https:\/\/shutternz.com\/sitemap.xml/);
+  { const sm = await (await get('/sitemap.xml')).text();
+    for (const u of sm.match(/<loc>[^<]+<\/loc>/g)) { const path = u.slice(5, -6).replace('https://shutternz.com', '') || '/'; assert.equal((await get(path)).status, 200, path); } }
+  { const r = await get('/no-such-page'); assert.equal(r.status, 404); assert.match(await r.text(), /noindex/); }
+  assert.equal((await get('/tools/build-guides.py')).status, 404);
   // payments off without a key
   assert.deepEqual(await (await get('/api/config')).json(), { payments: false });
   assert.equal((await post('/api/checkout', good)).status, 503);

@@ -1,0 +1,30 @@
+# Shutter NZ — search engines and AI assistants are welcome.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /account.html
+Disallow: /login.html
+Disallow: /order.html
+
+# AI search and assistants
+User-agent: GPTBot
+Allow: /
+User-agent: OAI-SearchBot
+Allow: /
+User-agent: ChatGPT-User
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: Claude-SearchBot
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Google-Extended
+Allow: /
+User-agent: Applebot-Extended
+Allow: /
+User-agent: Bingbot
+Allow: /
+
+Sitemap: https://shutternz.com/sitemap.xml

@@ -12,3 +12,4 @@ fly.toml
 nginx.conf
 *.md
 .env
+tools
