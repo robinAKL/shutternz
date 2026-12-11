@@ -26,6 +26,8 @@ const COOKIE = 'snz_session', PENDING_COOKIE = 'snz_code';
 let sendMail = defaultSendMail;
 /* Tests swap in a stand-in mailer. */
 export function useMailer(fn) { sendMail = fn; }
+/* Send an email ({ to, subject, text, html }) with whatever mailer is set up. */
+export const mail = m => sendMail(m);
 export const canSendMail = () => !!process.env.RESEND_API_KEY || !PROD || sendMail !== defaultSendMail;
 
 export const normEmail = e => (typeof e === 'string' ? e : '').trim().toLowerCase().slice(0, 120);

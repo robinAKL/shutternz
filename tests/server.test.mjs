@@ -69,6 +69,8 @@ try {
       assert.ok(Object.keys(p.metadata).length <= 50); sessions.set(s.id, s); return s; },
     retrieve: async id => { if (!sessions.has(id)) throw new Error('No such session'); return sessions.get(id); },
     list: async () => ({ data: [...sessions.values()].reverse(), has_more: false }),
+    update: async (id, p) => { const x = sessions.get(id); for (const [k, v] of Object.entries(p.metadata)) { assert.ok(String(v).length <= 500, k); if (v === '') delete x.metadata[k]; else x.metadata[k] = v; }
+      assert.ok(Object.keys(x.metadata).length <= 50); return x; },
   } } };
   useStripe(fake);
   const r = await post('/api/checkout', { ...good, windows: [win(), win({ name: 'Bedroom' })] }); const j = await r.json();
@@ -115,7 +117,7 @@ try {
   const page = await (await get('/admin', {}, A)).text();
   assert.match(page, new RegExp(j.id)); assert.match(page, /Paid orders \(1\)/);
   assert.match(await (await get('/admin?all=1', {}, A)).text(), /All checkouts \(2\)/);
-  const full = await (await get('/admin/orders/cs_test_1', {}, A)).json();
+  const full = await (await get('/admin/orders/cs_test_1.json', {}, A)).json();
   assert.equal(full.payment.amount_paid, sum / 100); assert.equal(full.payment.amount_mismatch, undefined);
   assert.equal(full.windows[0].product, 'Shutters_PVC'); assert.equal(full.customer.phone, '000'); assert.equal(full.delivery.region, 'Canterbury');
   // the $1 test payment is admin-only and shows as TEST
@@ -138,6 +140,34 @@ try {
   // signed in, the order always goes to the account's email
   await post('/api/checkout', { ...good, customer: { ...good.customer, email: 'someone@else.com' } }, cust.j);
   assert.equal(created.customer_email, 'test@example.com');
+  // progress: starts at "Order received", admin moves it on, customer sees it and is emailed
+  assert.equal(mine[0].progress.stage, 'paid');
+  const form = (o, j) => fetch(`${base}/admin/orders/cs_test_1/progress`, { method: 'POST', redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', cookie: j.h() }, body: new URLSearchParams(o) });
+  assert.equal((await form({ stage: 'checking' }, cust.j)).status, 403);
+  const n0 = mails.length;
+  let pr = await form({ stage: 'checking', note: 'Please confirm the bedroom height.', notify: '1' }, A);
+  assert.equal(pr.status, 303); assert.match(pr.headers.get('location'), /done=mailed/);
+  assert.equal(mails.length, n0 + 1); assert.equal(mails.at(-1).to, 'test@example.com'); assert.match(mails.at(-1).subject, /Checking your measurements/);
+  assert.match(mails.at(-1).text, /confirm the bedroom height/);
+  pr = await form({ stage: 'shipped', carrier: 'Mainfreight', number: 'MF123|x', url: 'javascript:alert(1)' }, A);
+  assert.match(pr.headers.get('location'), /done=saved/); assert.equal(mails.length, n0 + 1);   // not ticked: no email
+  let prog = (await (await get('/api/my-orders', {}, cust.j)).json()).orders[0].progress;
+  assert.equal(prog.stage, 'shipped'); assert.deepEqual(prog.log.map(e => e.stage), ['paid', 'checking', 'shipped']);
+  assert.deepEqual(prog.tracking, { carrier: 'Mainfreight', number: 'MF123 x', url: '' });   // separators and unsafe links dropped
+  assert.equal(prog.note, '');
+  await form({ stage: 'shipped', number: 'MF123', url: 'https://track.example/MF123' }, A);   // same stage: no new history line
+  prog = (await (await get('/api/my-orders', {}, cust.j)).json()).orders[0].progress;
+  assert.equal(prog.log.length, 3); assert.equal(prog.tracking.url, 'https://track.example/MF123');
+  assert.equal((await (await get(`/api/order?id=${j.id}&session_id=cs_test_1`)).json()).progress.stage, 'shipped');
+  const detail = await (await get('/admin/orders/cs_test_1', {}, A)).text();
+  assert.match(detail, /On its way/); assert.match(detail, /Lounge/);
+  assert.match(await (await get('/admin', {}, A)).text(), /On its way/);
+  // the timeline the customer sees
+  const { timelineHtml } = await import('../stages.js');
+  const tl = timelineHtml(prog, x => String(x));
+  assert.match(tl, /track__step--done"><b>Order received/); assert.match(tl, /track__step--now"><b>On its way/); assert.match(tl, /track__step--todo"><b>Delivered/);
+  assert.match(timelineHtml({ ...prog, stage: 'on_hold' }, String), /Waiting for you/);
   // sign out
   await post('/api/auth/logout', {}, cust.j); assert.deepEqual(await (await get('/api/me', {}, cust.j)).json(), { email: null });
   // private files stay private

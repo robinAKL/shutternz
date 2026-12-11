@@ -1,4 +1,5 @@
 /* A signed-in customer's orders. */
+import { timelineHtml, stageInfo } from './stages.js';
 const out = document.getElementById('out');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = v => new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' }).format(v);
@@ -16,8 +17,10 @@ else {
     : !orders.length ? `<p class="note">No orders yet. Orders paid with ${esc(me.email)} show up here.</p><p><a class="btn" href="design.html" style="text-decoration:none;display:inline-block">Design your shutters</a></p>`
     : orders.map(o => `<article class="order">
         <header><b>Order ${esc(o.id)}</b><span>${date(o.created)} · ${money(o.total)}</span></header>
+        <p class="order__stage">${esc(stageInfo(o.progress?.stage).label)}</p>
+        ${timelineHtml(o.progress, esc)}
         <table class="spec"><tbody>${o.windows.map(w => `<tr><th>${esc(w.name)}</th><td class="num">${w.width_mm} × ${w.height_mm} mm · ${esc(w.colour)}</td></tr>`).join('')}</tbody></table>
-        <p class="fine">Paid · delivering to ${esc(o.region)}${o.installation_requested ? ' · installation quote requested' : ''}</p>
+        <p class="fine">Delivering to ${esc(o.region)}${o.installation_requested ? ' · installation quote requested' : ''} · questions? Reply to any email from us.</p>
       </article>`).join(''));
   document.getElementById('logout').addEventListener('click', async () => {
     await fetch('/api/auth/logout', { method: 'POST' }); location.replace('/index.html');

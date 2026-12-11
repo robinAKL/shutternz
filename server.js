@@ -19,7 +19,8 @@ import Stripe from 'stripe';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mountAuth, requireAdmin, currentEmail } from './auth.js';
+import { mountAuth, requireAdmin, currentEmail, mail } from './auth.js';
+import { STAGES, ALL_STAGES, stageInfo } from './stages.js';
 import { cleanWindow, derive, orderable, cartTotals, toOrderLine, REGIONS, PROVISIONAL } from './rules.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -109,12 +110,21 @@ export function fromSession(s) {
   const [area, topUp, goodsEx, freightEx, gst, total] = String(m.totals || '').split('|').map(Number);
   const windows = Array.from({ length: Math.min(+m.windows || 0, MAX_WINDOWS) }, (_, i) => unpackWindow(m[`w${i + 1}`])).filter(Boolean);
   const status = s.payment_status === 'paid' ? 'paid' : s.status === 'expired' ? 'expired' : 'awaiting_payment';
+  const [carrier = '', number = '', url = ''] = String(m.tracking || '').split('|');
+  const progress = status !== 'paid' ? null : {
+    stage: ALL_STAGES.includes(m.stage) ? m.stage : 'paid',
+    log: [{ stage: 'paid', at: new Date(s.created * 1000).toISOString() },
+      ...String(m.stage_log || '').split(',').filter(Boolean).map(e => { const [st, t] = e.split('@'); return { stage: st, at: new Date(parseInt(t, 36) * 1000).toISOString() }; })
+        .filter(e => ALL_STAGES.includes(e.stage) && !isNaN(Date.parse(e.at)))],
+    note: m.note || '',
+    tracking: number || url ? { carrier, number, url: /^https:\/\//.test(url) ? url : '' } : null,
+  };
   return {
     id: m.order_id, test: m.test === 'yes', created: new Date(s.created * 1000).toISOString(), status, provisional_rules: m.rules !== 'final',
     customer: { name: m.name, email: s.customer_details?.email || s.customer_email || '', phone: m.phone },
     delivery: { address: m.address, region: m.region },
     installation_requested: m.install === 'yes',
-    windows,
+    windows, progress,
     totals: { area_sqm: area, minimum_order_top_up: topUp, goods_ex_gst: goodsEx, freight_ex_gst: freightEx, gst, total, currency: 'NZD' },
     payment: { stripe_session: s.id, stripe_payment_intent: s.payment_intent || null,
       amount_paid: status === 'paid' ? s.amount_total / 100 : 0,
@@ -172,7 +182,7 @@ app.get('/api/order', async (req, res) => {
   if (!o || o.id !== id) return res.status(404).json({ error: 'Order not found.' });
   res.json({
     id: o.id, test: o.test, status: o.status, email: o.customer.email, region: o.delivery.region,
-    installation_requested: o.installation_requested, total: o.totals.total,
+    installation_requested: o.installation_requested, total: o.totals.total, progress: o.progress,
     windows: o.windows.map(w => ({ name: w.window_name, width_mm: w.charged?.width_mm ?? w.width_mm, height_mm: w.charged?.height_mm ?? w.height_mm, review: w.needs_review.length > 0 })),
   });
 });
@@ -186,7 +196,7 @@ app.get('/api/my-orders', async (req, res) => {
     const orders = (await listOrders(false, email)).filter(o => !o.test);
     res.set('Cache-Control', 'no-store').json({ orders: orders.map(o => ({
       id: o.id, created: o.created, status: o.status, total: o.totals.total, region: o.delivery.region,
-      installation_requested: o.installation_requested,
+      installation_requested: o.installation_requested, progress: o.progress,
       windows: o.windows.map(w => ({ name: w.window_name, width_mm: w.charged?.width_mm ?? w.width_mm, height_mm: w.charged?.height_mm ?? w.height_mm,
         series: w.product, colour: w.options.colour })),
     })) });
@@ -220,7 +230,7 @@ app.get('/admin', requireAdmin, async (req, res) => {
 <p>${all ? '<a href="/admin">Show paid orders only</a>' : '<a href="/admin?all=1">Include unpaid and expired checkouts</a>'} · <a href="/admin/test-payment">Make a $1 test payment</a></p>
 <table><tr><th>Order</th><th>Date</th><th>Status</th><th>Customer</th><th>Delivery</th><th>Windows</th><th class="n">Total</th></tr>
 ${orders.map(o => `<tr><td><a href="/admin/orders/${h(o.payment.stripe_session)}">${h(o.id)}</a></td><td>${h(o.created.slice(0, 16).replace('T', ' '))}</td>
-<td class="${o.status === 'paid' ? 'paid' : ''}">${o.test ? '<b class="warn">TEST</b> ' : ''}${h(o.status)}${o.windows.some(w => w.needs_review.length) ? '<br><span class="warn">needs review</span>' : ''}${o.installation_requested ? '<br>install quote' : ''}${o.payment.amount_mismatch ? '<br><span class="warn">amount mismatch</span>' : ''}</td>
+<td class="${o.status === 'paid' ? 'paid' : ''}">${o.test ? '<b class="warn">TEST</b> ' : ''}${h(o.progress ? stageInfo(o.progress.stage).label : o.status)}${o.windows.some(w => w.needs_review.length) ? '<br><span class="warn">needs review</span>' : ''}${o.installation_requested ? '<br>install quote' : ''}${o.payment.amount_mismatch ? '<br><span class="warn">amount mismatch</span>' : ''}</td>
 <td>${h(o.customer.name)}<br>${h(o.customer.email)}<br>${h(o.customer.phone)}</td><td>${h(o.delivery.address)}<br>${h(o.delivery.region)}</td>
 <td>${o.windows.map(w => `${h(w.window_name)} ${h(w.charged?.width_mm ?? w.width_mm)}×${h(w.charged?.height_mm ?? w.height_mm)}${w.charged ? ' <span class="warn">*</span>' : ''}`).join('<br>')}</td><td class="n">$${h((o.totals.total || 0).toFixed(2))}</td></tr>`).join('')}</table>`);
 });
@@ -243,13 +253,79 @@ app.get('/admin/test-payment', requireAdmin, async (req, res) => {
     res.redirect(303, session.url);
   } catch (e) { console.error('test payment', e.message); res.status(502).send('Could not start the test payment: ' + h(e.message)); }
 });
+const loadOrder = async sid => /^cs_\w+$/.test(sid) ? fromSession(await stripe.checkout.sessions.retrieve(sid).catch(() => null)) : null;
+const nzDate = iso => new Date(iso).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+app.get('/admin/orders/:sid.json', requireAdmin, async (req, res) => {
+  const o = stripe && await loadOrder(req.params.sid);
+  if (!o) return res.status(404).send('Not found');
+  res.set('Cache-Control', 'no-store').json(o);
+});
+
 app.get('/admin/orders/:sid', requireAdmin, async (req, res) => {
-  if (!stripe || !/^cs_\w+$/.test(req.params.sid)) return res.status(404).send('Not found');
+  const o = stripe && await loadOrder(req.params.sid);
+  if (!o) return res.status(404).send('Not found');
+  const p = o.progress, msg = { saved: 'Saved.', mailed: 'Saved, and the customer has been emailed.', mailfail: 'Saved, but the email to the customer failed. Please contact them yourself.' }[req.query.done];
+  const opt = (id, label) => `<option value="${id}"${p?.stage === id ? ' selected' : ''}>${h(label)}</option>`;
+  res.set('Cache-Control', 'no-store').send(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>${h(o.id)}</title>
+<style>body{font:15px system-ui;margin:24px;color:#222;max-width:1000px}table{border-collapse:collapse;width:100%;margin:8px 0 20px}td,th{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
+fieldset{border:1px solid #ccc;border-radius:8px;padding:14px 16px;margin:16px 0}label{display:block;margin:8px 0}input[type=text],input[type=url],select,textarea{width:100%;max-width:560px;padding:7px;font:inherit}
+button{padding:9px 18px;font:inherit;background:#2f3e4b;color:#fff;border:0;border-radius:6px}.ok{background:#eef6f0;color:#1f5a41;padding:8px 12px;border-radius:6px}.warn{color:#a4471b}.muted{color:#777;font-size:13px}</style>
+<p><a href="/admin">← All orders</a></p>
+<h1>${o.test ? '<span class="warn">TEST</span> ' : ''}${h(o.id)}</h1>
+${msg ? `<p class="ok">${h(msg)}</p>` : ''}
+<p>${h(o.customer.name)} · ${h(o.customer.email)} · ${h(o.customer.phone)}<br>${h(o.delivery.address)}, ${h(o.delivery.region)}${o.installation_requested ? '<br><b>Installation quote requested</b>' : ''}</p>
+<p>Placed ${h(nzDate(o.created))} · Paid $${h(o.payment.amount_paid.toFixed(2))} · <span class="muted">Stripe ${h(o.payment.stripe_session)}</span>${o.payment.amount_mismatch ? ' · <b class="warn">amount mismatch</b>' : ''}</p>
+${p ? `<form method="post" action="/admin/orders/${h(o.payment.stripe_session)}/progress"><fieldset><legend><b>Progress</b> · now: ${h(stageInfo(p.stage).label)}</legend>
+<label>Stage<select name="stage">${STAGES.map(st => opt(st.id, st.label)).join('')}<option disabled>──</option>${opt('on_hold', 'Waiting for the customer')}${opt('cancelled', 'Cancelled')}</select></label>
+<label>Note to the customer <span class="muted">(shown in their account and in the email; leave empty for none)</span><textarea name="note" rows="3" maxlength="450">${h(p.note)}</textarea></label>
+<label>Carrier <input type="text" name="carrier" maxlength="40" value="${h(p.tracking?.carrier)}" placeholder="e.g. Mainfreight"></label>
+<label>Tracking number <input type="text" name="number" maxlength="60" value="${h(p.tracking?.number)}"></label>
+<label>Tracking link <input type="url" name="url" maxlength="300" value="${h(p.tracking?.url)}" placeholder="https://…"></label>
+<label><input type="checkbox" name="notify" value="1"${o.test ? '' : ' checked'}> Email the customer about this update</label>
+<button>Save</button></fieldset></form>
+<h3>History</h3><table>${p.log.map(e => `<tr><td>${h(nzDate(e.at))}</td><td>${h(stageInfo(e.stage).label)}</td></tr>`).join('')}</table>` : `<p class="warn">Not paid (${h(o.status)}).</p>`}
+<h3>Windows</h3><table><tr><th>Window</th><th>Product</th><th>Size (mm)</th><th>Panels</th><th>Options</th><th>Measured</th></tr>
+${o.windows.map(w => `<tr><td>${h(w.window_name)}${w.needs_review.length ? `<br><span class="warn">${w.needs_review.map(h).join('<br>')}</span>` : ''}</td><td>${h(w.product)}</td>
+<td>${h(w.width_mm)} × ${h(w.height_mm)}${w.charged ? `<br><span class="warn">charged for ${h(w.charged.width_mm)} × ${h(w.charged.height_mm)}</span>` : ''}</td><td>${h(w.panel_count)}</td>
+<td>${Object.entries(w.options).filter(([, v]) => v && v !== 'no').map(([k, v]) => `${h(k)}: ${h(v)}`).join('<br>')}</td>
+<td class="muted">W ${h(w.measured.widths_mm.join(' / '))}<br>H ${h(w.measured.heights_mm.join(' / '))}<br>Diag ${h(w.measured.diagonals_mm.join(' / '))}<br>Depth ${h(w.measured.recess_depth_mm)}</td></tr>`).join('')}</table>
+<p>Total $${h(o.totals.total.toFixed(2))} incl. GST · delivery $${h((o.totals.freight_ex_gst || 0).toFixed(2))} ex GST · <a href="/admin/orders/${h(o.payment.stripe_session)}.json">JSON</a></p>`);
+});
+
+/* Move an order along. Saved in the Checkout Session's metadata, and the
+   customer is emailed unless the box is unticked. */
+app.post('/admin/orders/:sid/progress', requireAdmin, express.urlencoded({ extended: false, limit: '20kb' }), async (req, res) => {
+  const o = stripe && await loadOrder(req.params.sid);
+  if (!o || !o.progress) return res.status(404).send('Not found');
+  const b = req.body || {}, s = (v, n) => (typeof v === 'string' ? v : '').replace(/[|,@]/g, ' ').trim().slice(0, n);
+  const stage = ALL_STAGES.includes(b.stage) ? b.stage : o.progress.stage;
+  const note = (typeof b.note === 'string' ? b.note : '').trim().slice(0, 450);
+  const url = /^https:\/\/\S+$/.test((b.url || '').trim()) ? b.url.trim().slice(0, 300) : '';
+  const tracking = [s(b.carrier, 40), s(b.number, 60), url];
+  const log = o.progress.log.slice(1).map(e => `${e.stage}@${Math.floor(Date.parse(e.at) / 1000).toString(36)}`);
+  if (stage !== o.progress.stage) log.push(`${stage}@${Math.floor(Date.now() / 1000).toString(36)}`);
+  while (log.join(',').length > 480) log.shift();
   try {
-    const o = fromSession(await stripe.checkout.sessions.retrieve(req.params.sid));
-    if (!o) return res.status(404).send('Not found');
-    res.set('Cache-Control', 'no-store').json(o);
-  } catch { res.status(404).send('Not found'); }
+    await stripe.checkout.sessions.update(o.payment.stripe_session, { metadata: {
+      stage, stage_log: log.join(','), note, tracking: tracking[1] || tracking[2] ? tracking.join('|') : '' } });
+  } catch (e) { console.error('progress', e.message); return res.status(502).send('Could not save to Stripe: ' + h(e.message)); }
+  let done = 'saved';
+  if (b.notify === '1' && o.customer.email) {
+    const st = stageInfo(stage), link = `${PUBLIC_URL}/account.html`;
+    const track = tracking[1] || tracking[2] ? `${tracking[0] || 'Tracking'}${tracking[1] ? ' ' + tracking[1] : ''}${url ? ` — ${url}` : ''}` : '';
+    try {
+      await mail({ to: o.customer.email, subject: `Your Shutter NZ order ${o.id}: ${st.label}`,
+        text: `Hi ${o.customer.name},\n\nYour order ${o.id} is now: ${st.label}.\n${st.text}\n${note ? `\nA note from us:\n${note}\n` : ''}${track ? `\n${track}\n` : ''}\nSee your order at any time: ${link}\n(sign in with ${o.customer.email})\n\nShutter NZ`,
+        html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#222;max-width:560px"><p>Hi ${h(o.customer.name)},</p>
+<p>Your order <b>${h(o.id)}</b> is now:</p><p style="font-size:20px;margin:8px 0"><b>${h(st.label)}</b></p><p>${h(st.text)}</p>
+${note ? `<p style="background:#f6f3ec;padding:10px 12px;border-radius:6px"><b>A note from us</b><br>${h(note).replace(/\n/g, '<br>')}</p>` : ''}
+${track ? `<p>${h(tracking[0] || 'Tracking')}${tracking[1] ? ' ' + h(tracking[1]) : ''}${url ? ` · <a href="${h(url)}">Track your delivery</a>` : ''}</p>` : ''}
+<p><a href="${h(link)}">See your order</a> (sign in with ${h(o.customer.email)})</p><p>Shutter NZ</p></div>` });
+      done = 'mailed';
+    } catch (e) { console.error('progress mail', e.message); done = 'mailfail'; }
+  }
+  res.redirect(303, `/admin/orders/${o.payment.stripe_session}?done=${done}`);
 });
 
 /* ------------------------------- static ------------------------------- */
