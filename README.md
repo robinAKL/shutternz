@@ -57,6 +57,19 @@ npm start            # http://localhost:8080
 ```
 
 Environment: `STRIPE_SECRET_KEY` (a restricted `rk_` key with Checkout
-Sessions: Write is enough), `PUBLIC_URL`, `ADMIN_PASSWORD` (turns on `/admin`,
-user `admin`), `PORT`. Without `STRIPE_SECRET_KEY` the site works but checkout
-is switched off.
+Sessions: Write is enough), `PUBLIC_URL`, `PORT`. Without `STRIPE_SECRET_KEY`
+the site works but checkout is switched off.
+
+## Sign-in
+
+Customers and admins sign in with a 6-digit code sent to their email
+(`auth.js`); there are no passwords and no user database. An account is an
+email address: `/account.html` lists the paid orders Stripe holds for it.
+Signing in is optional at checkout. `/admin` is open to the emails in
+`ADMIN_EMAILS`.
+
+Environment: `AUTH_SECRET` (signs the sign-in cookie), `ADMIN_EMAILS`
+(comma-separated), `RESEND_API_KEY` (sends the codes through Resend),
+`MAIL_FROM` (default `Shutter NZ <no-reply@shutternz.com>`). Without
+`RESEND_API_KEY`, codes are printed to the log in development and sign-in is
+off in production.

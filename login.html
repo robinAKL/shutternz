@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Sign in — Shutter NZ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="design.css" />
+</head>
+<body class="page">
+  <header class="top">
+    <a class="wordmark" href="index.html" aria-label="Shutter NZ — home">Shutter<em>NZ</em></a>
+    <a class="toplink" href="design.html">Design your shutters</a>
+  </header>
+  <main class="doc doc--narrow">
+    <form id="emailForm" class="auth">
+      <p class="kicker">Sign in</p>
+      <h1 class="h">Sign in with <em>your email.</em></h1>
+      <p class="lede">We will email you a 6-digit code. No password needed. New here? The same step creates your account.</p>
+      <label>Email<input class="field" id="email" type="email" autocomplete="email" required /></label>
+      <p class="note note--error" id="emailErr" hidden></p>
+      <button class="btn" type="submit" id="sendBtn">Email me a code</button>
+    </form>
+    <form id="codeForm" class="auth" hidden>
+      <p class="kicker">Check your email</p>
+      <h1 class="h">Enter your <em>code.</em></h1>
+      <p class="lede">We sent a 6-digit code to <b id="sentTo"></b>. It works for 10 minutes. Check your spam folder if it is not there.</p>
+      <label>Code<input class="field field--code" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required /></label>
+      <p class="note note--error" id="codeErr" hidden></p>
+      <button class="btn" type="submit" id="verifyBtn">Sign in</button>
+      <p class="fine"><button type="button" class="link" id="again">Use a different email or send a new code</button></p>
+    </form>
+  </main>
+  <script type="module" src="login.js"></script>
+</body>
+</html>

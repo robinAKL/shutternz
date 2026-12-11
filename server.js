@@ -11,20 +11,20 @@
      STRIPE_SECRET_KEY  sk_… or a restricted rk_… key with Checkout Sessions: Write
                         (checkout is off without it)
      PUBLIC_URL         e.g. https://shutternz.com  (where Stripe sends people back)
-     ADMIN_PASSWORD     turns on /admin (user name: admin)
      PORT               default 8080
+   Sign-in (email codes, admin access) is set up in auth.js.
    ========================================================================= */
 import express from 'express';
 import Stripe from 'stripe';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mountAuth, requireAdmin, currentEmail } from './auth.js';
 import { cleanWindow, derive, orderable, cartTotals, toOrderLine, REGIONS, PROVISIONAL } from './rules.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 8080;
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 let stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
 /* Tests swap in a stand-in Stripe client. */
 export function useStripe(client) { stripe = client; }
@@ -129,10 +129,12 @@ app.set('trust proxy', true);
 app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/config', (req, res) => res.json({ payments: !!stripe }));
+mountAuth(app);
 
 app.post('/api/checkout', async (req, res) => {
   if (!stripe) return res.status(503).json({ error: 'Online payment is not switched on yet. Please contact us to order.' });
-  const { error, order } = buildOrder(req.body);
+  const signedIn = currentEmail(req);
+  const { error, order } = buildOrder(signedIn ? { ...req.body, customer: { ...(req.body?.customer || {}), email: signedIn } } : req.body);
   if (error) return res.status(400).json({ error });
   try {
     const n = order.windows.length, t = order.totals;
@@ -175,35 +177,46 @@ app.get('/api/order', async (req, res) => {
   });
 });
 
+/* A signed-in customer's paid orders, found in Stripe by their email. */
+app.get('/api/my-orders', async (req, res) => {
+  const email = currentEmail(req);
+  if (!email) return res.status(401).json({ error: 'Please sign in.' });
+  if (!stripe) return res.json({ orders: [] });
+  try {
+    const orders = (await listOrders(false, email)).filter(o => !o.test);
+    res.set('Cache-Control', 'no-store').json({ orders: orders.map(o => ({
+      id: o.id, created: o.created, status: o.status, total: o.totals.total, region: o.delivery.region,
+      installation_requested: o.installation_requested,
+      windows: o.windows.map(w => ({ name: w.window_name, width_mm: w.charged?.width_mm ?? w.width_mm, height_mm: w.charged?.height_mm ?? w.height_mm,
+        series: w.product, colour: w.options.colour })),
+    })) });
+  } catch (e) { console.error('my orders', e.message); res.status(502).json({ error: 'We could not load your orders. Please try again.' }); }
+});
+
 /* ------------------------------- admin -------------------------------- */
-function adminAuth(req, res, next) {
-  if (!ADMIN_PASSWORD) return res.status(404).end();
-  const [, b64] = (req.headers.authorization || '').split(' ');
-  const [user, pass] = Buffer.from(b64 || '', 'base64').toString().split(/:(.*)/s);
-  const a = Buffer.from(pass || ''), b = Buffer.from(ADMIN_PASSWORD);
-  if (user === 'admin' && a.length === b.length && timingSafeEqual(a, b)) return next();
-  res.set('WWW-Authenticate', 'Basic realm="orders"').status(401).send('Sign in required');
-}
-async function listOrders(all) {
+async function listOrders(all, email = '') {
   const out = [];
   let starting_after;
   for (let page = 0; page < 5; page++) {      // the latest 500 checkouts
-    const r = await stripe.checkout.sessions.list({ limit: 100, ...(starting_after ? { starting_after } : {}) });
-    for (const s of r.data) { const o = fromSession(s); if (o && (all || o.status === 'paid')) out.push(o); }
+    const r = await stripe.checkout.sessions.list({ limit: 100, ...(email ? { customer_details: { email } } : {}), ...(starting_after ? { starting_after } : {}) });
+    for (const s of r.data) {
+      const o = fromSession(s);
+      if (o && (all || o.status === 'paid') && (!email || o.customer.email.toLowerCase() === email)) out.push(o);
+    }
     if (!r.has_more || !r.data.length) break;
     starting_after = r.data[r.data.length - 1].id;
   }
   return out;
 }
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-app.get('/admin', adminAuth, async (req, res) => {
+app.get('/admin', requireAdmin, async (req, res) => {
   if (!stripe) return res.status(503).send('Stripe is not set up.');
   const all = req.query.all === '1';
   let orders;
   try { orders = await listOrders(all); } catch (e) { console.error('admin', e.message); return res.status(502).send('Could not read orders from Stripe.'); }
   res.set('Cache-Control', 'no-store').send(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Orders</title>
 <style>body{font:15px system-ui;margin:24px;color:#222}table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}.paid{color:#1f6b46;font-weight:600}.warn{color:#a4471b}.n{text-align:right}</style>
-<h1>${all ? 'All checkouts' : 'Paid orders'} (${orders.length})</h1>
+<p style="float:right">${h(currentEmail(req))} · <a href="/account.html">Account</a></p><h1>${all ? 'All checkouts' : 'Paid orders'} (${orders.length})</h1>
 <p>${all ? '<a href="/admin">Show paid orders only</a>' : '<a href="/admin?all=1">Include unpaid and expired checkouts</a>'} · <a href="/admin/test-payment">Make a $1 test payment</a></p>
 <table><tr><th>Order</th><th>Date</th><th>Status</th><th>Customer</th><th>Delivery</th><th>Windows</th><th class="n">Total</th></tr>
 ${orders.map(o => `<tr><td><a href="/admin/orders/${h(o.payment.stripe_session)}">${h(o.id)}</a></td><td>${h(o.created.slice(0, 16).replace('T', ' '))}</td>
@@ -213,7 +226,7 @@ ${orders.map(o => `<tr><td><a href="/admin/orders/${h(o.payment.stripe_session)}
 });
 /* A $1 payment through the real checkout, to check money arrives in Stripe.
    Shows in /admin as a TEST order; refund it from the Stripe dashboard. */
-app.get('/admin/test-payment', adminAuth, async (req, res) => {
+app.get('/admin/test-payment', requireAdmin, async (req, res) => {
   if (!stripe) return res.status(503).send('Stripe is not set up.');
   const id = newId();
   try {
@@ -230,7 +243,7 @@ app.get('/admin/test-payment', adminAuth, async (req, res) => {
     res.redirect(303, session.url);
   } catch (e) { console.error('test payment', e.message); res.status(502).send('Could not start the test payment: ' + h(e.message)); }
 });
-app.get('/admin/orders/:sid', adminAuth, async (req, res) => {
+app.get('/admin/orders/:sid', requireAdmin, async (req, res) => {
   if (!stripe || !/^cs_\w+$/.test(req.params.sid)) return res.status(404).send('Not found');
   try {
     const o = fromSession(await stripe.checkout.sessions.retrieve(req.params.sid));
@@ -242,7 +255,7 @@ app.get('/admin/orders/:sid', adminAuth, async (req, res) => {
 /* ------------------------------- static ------------------------------- */
 // Only top-level page files are public; source, tests and docs never are.
 const PUBLIC = /^\/[\w-]+\.(html|js|css)$/;
-const PRIVATE = new Set(['/server.js']);
+const PRIVATE = new Set(['/server.js', '/auth.js']);
 app.get('/', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(ROOT, 'index.html')));
 app.get(PUBLIC, (req, res, next) => {
   if (PRIVATE.has(req.path)) return next();

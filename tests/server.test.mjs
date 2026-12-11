@@ -1,14 +1,27 @@
 import assert from 'node:assert/strict';
 
-process.env.ADMIN_PASSWORD = 'test-admin-pass';
+process.env.ADMIN_EMAILS = 'Boss@Example.com, second@example.com';
+process.env.AUTH_SECRET = 'test-secret';
 delete process.env.STRIPE_SECRET_KEY;
 const { app, buildOrder, useStripe, packWindow, unpackWindow } = await import('../server.js');
 const { blankWindow, toOrderLine } = await import('../rules.js');
+const { useMailer } = await import('../auth.js');
+const mails = []; useMailer(async m => { mails.push(m); });
 
 const server = app.listen(0); await new Promise(r => server.once('listening', r));
 const base = `http://localhost:${server.address().port}`;
-const get = (p, o) => fetch(base + p, o);
-const post = (p, body) => fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+// a tiny cookie jar per "browser"
+const jar = () => { const c = {}; return { c, h: () => Object.entries(c).map(([k, v]) => `${k}=${v}`).join('; '),
+  take(r) { for (const sc of r.headers.getSetCookie()) { const [kv] = sc.split(';'); const i = kv.indexOf('='); const k = kv.slice(0, i), v = kv.slice(i + 1); if (!v || /Max-Age=0|Expires=Thu, 01 Jan 1970/i.test(sc)) delete c[k]; else c[k] = v; } return r; } }; };
+const anon = jar();
+const get = async (p, o = {}, j = anon) => j.take(await fetch(base + p, { ...o, headers: { ...(o.headers || {}), cookie: j.h() } }));
+const post = async (p, body, j = anon) => j.take(await fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: j.h() }, body: JSON.stringify(body) }));
+async function signIn(email) {
+  const j = jar(); assert.equal((await post('/api/auth/start', { email }, j)).status, 200);
+  const code = mails.at(-1).subject.match(/(\d{6})$/)[1];
+  assert.equal(mails.at(-1).to, email.trim().toLowerCase());
+  const r = await post('/api/auth/verify', { code }, j); assert.equal(r.status, 200); return { j, me: await r.json() };
+}
 
 const win = o => ({ ...blankWindow(), name: 'Lounge', widths: ['1620', '1622', '1621'], heights: ['1800', '1801', '1800'], diags: ['2421', '2423'], depth: '70', ...o });
 const good = { windows: [win()], customer: { name: 'Test', email: 'test@example.com', phone: '000' }, delivery: { address: '1 Test St', region: 'Canterbury' } };
@@ -79,25 +92,55 @@ try {
   const paid = await (await get(`/api/order?id=${j.id}&session_id=cs_test_1`)).json();
   assert.equal(paid.status, 'paid'); assert.deepEqual(paid.windows.map(w => w.name), ['Lounge', 'Bedroom']);
 
-  // admin needs the password; shows paid orders, all on request
-  assert.equal((await get('/admin')).status, 401);
-  const auth = p => ({ headers: { Authorization: 'Basic ' + Buffer.from('admin:' + p).toString('base64') } });
-  assert.equal((await get('/admin', auth('wrong'))).status, 401);
-  const page = await (await get('/admin', auth('test-admin-pass'))).text();
+  // sign-in by email code
+  assert.equal((await post('/api/auth/start', { email: 'nope' })).status, 400);
+  assert.deepEqual(await (await get('/api/me')).json(), { email: null });
+  { const b = jar(); await post('/api/auth/start', { email: 'guess@example.com' }, b);
+    const real = mails.at(-1).subject.match(/(\d{6})$/)[1], wrong = real === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 4; i++) assert.match((await (await post('/api/auth/verify', { code: wrong }, b)).json()).error, /not right/);
+    assert.match((await (await post('/api/auth/verify', { code: wrong }, b)).json()).error, /Too many/);
+    assert.equal((await post('/api/auth/verify', { code: real }, b)).status, 400);           // burned after 5 tries
+    assert.equal((await post('/api/auth/start', { email: 'guess@example.com' }, b)).status, 429); // not again within 30 s
+    const other = jar(); assert.equal((await post('/api/auth/verify', { code: real }, other)).status, 400); } // code is tied to the browser
+  // a forged cookie is refused
+  { const f = jar(); f.c.snz_session = Buffer.from(JSON.stringify({ email: 'boss@example.com', exp: Date.now() + 1e9 })).toString('base64url') + '.forged';
+    assert.deepEqual(await (await get('/api/me', {}, f)).json(), { email: null }); }
+
+  // admin: signed-out visitors are sent to sign in, customers are refused, admins get in
+  const r1 = await get('/admin', { redirect: 'manual' }); assert.equal(r1.status, 303); assert.equal(r1.headers.get('location'), '/login.html?next=%2Fadmin');
+  const cust = await signIn('test@example.com'); assert.equal(cust.me.admin, false);
+  assert.equal((await get('/admin', { redirect: 'manual' }, cust.j)).status, 403);
+  const boss = await signIn(' BOSS@example.com '); assert.deepEqual(boss.me, { email: 'boss@example.com', admin: true });
+  const A = boss.j;
+  const page = await (await get('/admin', {}, A)).text();
   assert.match(page, new RegExp(j.id)); assert.match(page, /Paid orders \(1\)/);
-  assert.match(await (await get('/admin?all=1', auth('test-admin-pass'))).text(), /All checkouts \(2\)/);
-  const full = await (await get('/admin/orders/cs_test_1', auth('test-admin-pass'))).json();
+  assert.match(await (await get('/admin?all=1', {}, A)).text(), /All checkouts \(2\)/);
+  const full = await (await get('/admin/orders/cs_test_1', {}, A)).json();
   assert.equal(full.payment.amount_paid, sum / 100); assert.equal(full.payment.amount_mismatch, undefined);
   assert.equal(full.windows[0].product, 'Shutters_PVC'); assert.equal(full.customer.phone, '000'); assert.equal(full.delivery.region, 'Canterbury');
   // the $1 test payment is admin-only and shows as TEST
-  assert.equal((await get('/admin/test-payment', { redirect: 'manual' })).status, 401);
-  const tp = await get('/admin/test-payment', { ...auth('test-admin-pass'), redirect: 'manual' });
+  assert.equal((await get('/admin/test-payment', { redirect: 'manual' })).status, 303);
+  assert.equal((await get('/admin/test-payment', { redirect: 'manual' }, cust.j)).status, 403);
+  const before = sessions.size, tp = await get('/admin/test-payment', { redirect: 'manual' }, A);
   assert.equal(tp.status, 303); assert.equal(tp.headers.get('location'), 'https://checkout.stripe.test/pay');
   assert.equal(created.line_items[0].price_data.unit_amount, 100); assert.equal(created.line_items[0].price_data.currency, 'nzd');
   const tid = created.metadata.order_id, tsid = [...sessions.keys()].pop();
   Object.assign(sessions.get(tsid), { payment_status: 'paid', status: 'complete' });
   const tpaid = await (await get(`/api/order?id=${tid}&session_id=${tsid}`)).json();
   assert.equal(tpaid.status, 'paid'); assert.equal(tpaid.total, 1); assert.deepEqual(tpaid.windows, []);
-  assert.match(await (await get('/admin', auth('test-admin-pass'))).text(), /TEST/);
+  assert.match(await (await get('/admin', {}, A)).text(), /TEST/);
+
+  // my orders: only the signed-in email's paid orders, never test payments
+  assert.equal((await get('/api/my-orders')).status, 401);
+  const mine = (await (await get('/api/my-orders', {}, cust.j)).json()).orders;
+  assert.deepEqual(mine.map(o => o.id), [j.id]); assert.equal(mine[0].windows[0].name, 'Lounge');
+  assert.deepEqual((await (await get('/api/my-orders', {}, A)).json()).orders, []);
+  // signed in, the order always goes to the account's email
+  await post('/api/checkout', { ...good, customer: { ...good.customer, email: 'someone@else.com' } }, cust.j);
+  assert.equal(created.customer_email, 'test@example.com');
+  // sign out
+  await post('/api/auth/logout', {}, cust.j); assert.deepEqual(await (await get('/api/me', {}, cust.j)).json(), { email: null });
+  // private files stay private
+  assert.equal((await get('/auth.js')).status, 404);
   console.log('server: all checks passed');
 } finally { server.close(); }

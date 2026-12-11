@@ -36,6 +36,7 @@ async function check(tries = 0) {
       <li>We deliver to your door in ${esc(o.region)}.</li>
       <li>${o.installation_requested ? 'We will send you a quote for installation.' : 'You fit them with our <a href="install.html">step-by-step 3D guide</a>.'}</li>
     </ol>
-    <p><a class="btn" href="index.html" style="text-decoration:none;display:inline-block">Back to home</a></p>`;
+    <p><a class="btn" href="index.html" style="text-decoration:none;display:inline-block">Back to home</a></p>
+    <p class="fine">Sign in with ${esc(o.email)} at any time to <a href="account.html">see your orders</a>.</p>`;
 }
 check();

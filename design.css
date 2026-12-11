@@ -161,3 +161,17 @@ body.page { overflow: auto; }
 .next { padding-left: 20px; margin: 8px 0 28px; color: var(--ink-2); }
 .next li { margin-bottom: 8px; }
 .note a, .lede a { color: inherit; }
+
+/* ---------- sign-in and account ---------- */
+.doc--narrow { max-width: 460px; }
+.auth { display: grid; gap: 14px; }
+.auth label { display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.auth .btn { justify-self: start; }
+.field--code { font-size: 24px; letter-spacing: .3em; max-width: 220px; }
+.toplink { font-size: 14px; color: var(--slate); text-decoration: none; }
+.toplink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.top__right { display: flex; align-items: center; gap: 18px; }
+.order { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; background: #fff; }
+.order header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.order header span { color: var(--ink-2); font-size: 14px; }
+.order .spec { margin: 12px 0 8px; }

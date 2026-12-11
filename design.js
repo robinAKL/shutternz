@@ -38,7 +38,9 @@ let cfg = draft?.cfg || blankWindow();
 let step = draft?.step || 0, reached = draft?.reached || 0;
 let view = 'wizard', editing = draft?.editing || false;
 let customer = { name: '', email: '', phone: '', address: '', region: '', install: false, ...load('snz.customer', {}) };
+let me = { email: null };
 let triedSubmit = false, panelsOpen = false, paying = false, payError = '', notice = '';
+if (new URLSearchParams(location.search).get('checkout') && cart.length) { view = 'checkout'; history.replaceState(null, '', location.pathname); }
 if (new URLSearchParams(location.search).get('cancelled') && cart.length) {   // back from Stripe without paying
   view = 'checkout'; notice = 'Payment cancelled. Nothing was charged, and your cart is just as you left it.';
   history.replaceState(null, '', location.pathname);
@@ -222,9 +224,11 @@ const views = {
   },
   checkout: () => {
     const t = cartTotals(cart, customer.region), miss = k => triedSubmit && !customer[k].trim();
-    const inp = (k, label, type = 'text', cls = '', ac = '') => `<label class="${cls}">${label}<input class="field" type="${type}" data-c="${k}" autocomplete="${ac}" value="${esc(customer[k])}"${miss(k) ? ' aria-invalid="true" style="border-color:var(--bad)"' : ''} /></label>`;
+    const locked = k => k === 'email' && me.email;   // signed in: the order goes to that email
+    const inp = (k, label, type = 'text', cls = '', ac = '') => `<label class="${cls}">${label}<input class="field" type="${type}" data-c="${k}" autocomplete="${ac}" value="${esc(locked(k) ? me.email : customer[k])}"${locked(k) ? ' readonly title="You are signed in with this email"' : ''}${miss(k) ? ' aria-invalid="true" style="border-color:var(--bad)"' : ''} /></label>`;
     return `<p class="kicker">Checkout</p><h1 class="h">Where is it <em>going?</em></h1>
       ${notice ? `<p class="note">${esc(notice)}</p>` : ''}
+      ${me.email ? '' : `<p class="fine">Have an account? <a href="login.html?next=${encodeURIComponent('/design.html?checkout=1')}">Sign in</a> to see this order in your account later. Or just carry on.</p>`}
       <p class="lede">We deliver across New Zealand. Fit them yourself with our <a href="install.html" target="_blank" rel="noopener">step-by-step 3D guide</a>, or book installation in Auckland.</p>
       <div class="form">${inp('name', 'Full name', 'text', '', 'name')}${inp('phone', 'Phone', 'tel', '', 'tel')}${inp('email', 'Email', 'email', 'full', 'email')}${inp('address', 'Delivery address', 'text', 'full', 'street-address')}
         <label class="full">Region<select class="field" data-c="region"${miss('region') ? ' style="border-color:var(--bad)"' : ''}><option value="">Choose a region</option>${REGIONS.map(([r]) => `<option${r === customer.region ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label></div>
@@ -371,3 +375,9 @@ $('#btnOpen').addEventListener('click', () => togglePanels(!panelsOpen));
 $('#tilt').addEventListener('input', e => viewer.setTilt(e.target.value / 100));
 
 render();
+fetch('/api/me').then(r => r.json()).then(m => {
+  if (!m.email) return;
+  me = m; customer.email = m.email;
+  const a = $('#accountLink'); a.textContent = 'Your account'; a.href = 'account.html';
+  render();
+}).catch(() => {});
