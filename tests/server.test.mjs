@@ -115,8 +115,9 @@ try {
   const boss = await signIn(' BOSS@example.com '); assert.deepEqual(boss.me, { email: 'boss@example.com', admin: true });
   const A = boss.j;
   const page = await (await get('/admin', {}, A)).text();
-  assert.match(page, new RegExp(j.id)); assert.match(page, /Paid orders \(1\)/);
-  assert.match(await (await get('/admin?all=1', {}, A)).text(), /All checkouts \(2\)/);
+  assert.match(page, new RegExp(j.id)); assert.equal(page.match(/class="ad-row" href/g).length, 1); assert.match(page, /admin\.css/);
+  { const up = await (await get('/admin?view=unpaid', {}, A)).text(); assert.equal(up.match(/class="ad-row" href/g).length, 1); assert.match(up, /Not paid/); }
+  assert.equal((await get('/admin.css')).status, 200);
   const full = await (await get('/admin/orders/cs_test_1.json', {}, A)).json();
   assert.equal(full.payment.amount_paid, sum / 100); assert.equal(full.payment.amount_mismatch, undefined);
   assert.equal(full.windows[0].product, 'Shutters_PVC'); assert.equal(full.customer.phone, '000'); assert.equal(full.delivery.region, 'Canterbury');

@@ -115,6 +115,7 @@ export function mountAuth(app) {
   });
 
   app.post('/api/auth/logout', (req, res) => res.clearCookie(COOKIE, { path: '/' }).json({ ok: true }));
+  app.post('/signout', (req, res) => res.clearCookie(COOKIE, { path: '/' }).redirect(303, '/'));
 
   app.get('/api/me', (req, res) => {
     const email = currentEmail(req);
