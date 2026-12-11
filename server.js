@@ -19,9 +19,9 @@ import Stripe from 'stripe';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mountAuth, requireAdmin, currentEmail, mail } from './auth.js';
+import { mountAuth, requireAdmin, currentEmail, mail, adminEmails, tooMany, validEmail, normEmail } from './auth.js';
 import { STAGES, ALL_STAGES, stageInfo } from './stages.js';
-import { cleanWindow, derive, orderable, cartTotals, toOrderLine, REGIONS, PROVISIONAL } from './rules.js';
+import { cleanWindow, derive, orderable, cartTotals, toOrderLine, REGIONS, PROVISIONAL, deliversTo } from './rules.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +process.env.PORT || 8080;
@@ -78,6 +78,7 @@ export function buildOrder(body) {
   if (!customer.name || !customer.phone || !delivery.address) return { error: 'Please fill in your name, phone and delivery address.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return { error: 'Please check your email address.' };
   if (!REGIONS.some(r => r[0] === delivery.region)) return { error: 'Please choose a region.' };
+  if (!deliversTo(delivery.region)) return { error: `We do not deliver to ${delivery.region} online yet. Please send us an enquiry and we will be in touch.` };
   const packed = windows.map(packWindow);
   if (packed.some(p => p.length > 500)) return { error: 'One of your windows has too much text in it. Please shorten its name.' };
   const t = cartTotals(windows, delivery.region);
@@ -185,6 +186,26 @@ app.get('/api/order', async (req, res) => {
     installation_requested: o.installation_requested, total: o.totals.total, progress: o.progress,
     windows: o.windows.map(w => ({ name: w.window_name, width_mm: w.charged?.width_mm ?? w.width_mm, height_mm: w.charged?.height_mm ?? w.height_mm, review: w.needs_review.length > 0 })),
   });
+});
+
+/* "Contact us" from the checkout, for regions we do not deliver to yet.
+   Emailed to the admins with Reply-To set to the customer. */
+app.post('/api/enquiry', async (req, res) => {
+  const b = req.body || {}, s = (v, n) => (typeof v === 'string' ? v : '').trim().slice(0, n);
+  const name = s(b.name, 80), phone = s(b.phone, 30), email = normEmail(b.email), region = s(b.region, 40), address = s(b.address, 200), message = s(b.message, 1500);
+  if (!name || !validEmail(email)) return res.status(400).json({ error: 'Please give your name and email so we can reply.' });
+  if (!adminEmails().length) return res.status(503).json({ error: 'Enquiries are not available yet.' });
+  if (tooMany('q:' + email, 3, 60e3) || tooMany('qi:' + req.ip, 10, 0)) return res.status(429).json({ error: 'Thanks, we already have your message. We will be in touch soon.' });
+  const windows = (Array.isArray(b.windows) ? b.windows : []).slice(0, 30).map(cleanWindow).map(w => {
+    const d = derive(w); return `${w.name || 'Window'}: ${d.measured ? `${d.finished.w} × ${d.finished.h} mm, ${d.series.name}, ${d.colour}, ${d.area} m²` : 'not measured yet'}`; });
+  const lines = [`Name: ${name}`, `Email: ${email}`, `Phone: ${phone || '—'}`, `Region: ${region || '—'}`, `Address: ${address || '—'}`,
+    '', message || '(no message)', ...(windows.length ? ['', 'Cart:', ...windows] : [])];
+  try {
+    await mail({ to: adminEmails(), replyTo: email, subject: `Delivery enquiry: ${name}${region ? ' · ' + region : ''}`,
+      text: lines.join('\n') + '\n\nReply to this email to answer the customer.',
+      html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#222;white-space:pre-wrap">${lines.map(h).join('<br>')}<br><br><span style="color:#777">Reply to this email to answer the customer.</span></div>` });
+  } catch (e) { console.error('enquiry', e.message); return res.status(502).json({ error: 'We could not send your message. Please try again in a moment.' }); }
+  res.json({ ok: true });
 });
 
 /* A signed-in customer's paid orders, found in Stripe by their email. */

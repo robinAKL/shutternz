@@ -33,6 +33,7 @@ export const canSendMail = () => !!process.env.RESEND_API_KEY || !PROD || sendMa
 export const normEmail = e => (typeof e === 'string' ? e : '').trim().toLowerCase().slice(0, 120);
 export const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 export const isAdmin = email => !!email && ADMINS.has(email);
+export const adminEmails = () => [...ADMINS];
 
 const sign = s => createHmac('sha256', SECRET).update(s).digest('base64url');
 const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
@@ -56,14 +57,14 @@ export function currentEmail(req) { return unseal(cookies(req)[COOKIE])?.email |
 const pending = new Map();           // id -> { email, hash, exp, tries }
 const sent = new Map();              // email or ip -> [timestamps]
 function sweep() { const now = Date.now(); for (const [k, v] of pending) if (v.exp < now) pending.delete(k); }
-function tooMany(key, perHour, gapMs) {
+export function tooMany(key, perHour, gapMs) {
   const now = Date.now(), list = (sent.get(key) || []).filter(t => now - t < 3600e3);
   sent.set(key, list);
   if (list.length >= perHour || (list.length && now - list[list.length - 1] < gapMs)) return true;
   list.push(now); return false;
 }
 
-async function defaultSendMail({ to, subject, text, html }) {
+async function defaultSendMail({ to, subject, text, html, replyTo }) {
   if (!process.env.RESEND_API_KEY) {
     if (PROD) throw new Error('RESEND_API_KEY is not set');
     console.log(`[dev mail] to ${to}: ${text}`); return;
@@ -71,7 +72,7 @@ async function defaultSendMail({ to, subject, text, html }) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, text, html }),
+    body: JSON.stringify({ from: MAIL_FROM, to: Array.isArray(to) ? to : [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
   });
   if (!r.ok) throw new Error(`Resend ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }

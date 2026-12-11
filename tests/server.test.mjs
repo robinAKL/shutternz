@@ -24,7 +24,7 @@ async function signIn(email) {
 }
 
 const win = o => ({ ...blankWindow(), name: 'Lounge', widths: ['1620', '1622', '1621'], heights: ['1800', '1801', '1800'], diags: ['2421', '2423'], depth: '70', ...o });
-const good = { windows: [win()], customer: { name: 'Test', email: 'test@example.com', phone: '000' }, delivery: { address: '1 Test St', region: 'Canterbury' } };
+const good = { windows: [win()], customer: { name: 'Test', email: 'test@example.com', phone: '000' }, delivery: { address: '1 Test St', region: 'Auckland' } };
 
 try {
   // public pages only
@@ -39,15 +39,15 @@ try {
   // pricing comes from the rules, not from the browser
   const { order } = buildOrder({ ...good, windows: [{ ...win(), exGst: 1, incGst: 1 }], totals: { total: 1 } });
   assert.equal(order.totals.goods_ex_gst, 1076.7);
-  assert.equal(order.totals.freight_ex_gst, 180);
-  assert.equal(order.totals.total, Math.round((1076.7 + 180) * 1.15 * 100) / 100);
+  assert.equal(order.totals.freight_ex_gst, 50);
+  assert.equal(order.totals.total, Math.round((1076.7 + 50) * 1.15 * 100) / 100);
+  assert.match(buildOrder({ ...good, delivery: { address: 'x', region: 'Canterbury' } }).error, /do not deliver to Canterbury/);
   assert.equal(Math.round((order.totals.goods_inc_gst + order.totals.freight_inc_gst) * 100), Math.round(order.totals.total * 100));
   assert.match(buildOrder({ ...good, windows: [win({ widths: ['5000', '5000', '5000'] })] }).error, /cannot be ordered/);
   assert.match(buildOrder({ ...good, delivery: { address: 'x', region: 'Mars' } }).error, /region/);
   assert.match(buildOrder({ ...good, customer: { ...good.customer, email: 'nope' } }).error, /email/);
   assert.match(buildOrder({ ...good, windows: Array(31).fill(win()) }).error, /30 windows/);
-  assert.equal(buildOrder({ ...good, install: true }).order.installation_requested, false);  // Auckland only
-  assert.equal(buildOrder({ ...good, install: true, delivery: { address: 'x', region: 'Auckland' } }).order.installation_requested, true);
+    assert.equal(buildOrder({ ...good, install: true, delivery: { address: 'x', region: 'Auckland' } }).order.installation_requested, true);
 
   // a window survives the trip through Stripe metadata, and fits in 500 characters
   for (const w of [win(), win({ fit: 'outside', series: 'prime', colour: 'Golden Oak 61', heights: ['2300', '2300', '2301'], name: 'x'.repeat(40) })]) {
@@ -78,7 +78,7 @@ try {
   const sum = created.line_items.reduce((s, l) => s + l.price_data.unit_amount * l.quantity, 0);
   const two = buildOrder({ ...good, windows: [win(), win({ name: 'Bedroom' })] }).order;
   assert.equal(sum, Math.round(two.totals.total * 100));       // Stripe charges exactly the shown total
-  assert.equal(created.line_items[1].price_data.unit_amount, 20700);
+  assert.equal(created.line_items[1].price_data.unit_amount, 6693);   // 5.82 m² × $10 = $58.20, + GST
   assert.equal(created.metadata.order_id, j.id);
   // the biggest order still fits Stripe's metadata limits
   assert.equal((await post('/api/checkout', { ...good, windows: Array.from({ length: 30 }, (_, i) => win({ name: `Window number ${i + 1} ${'z'.repeat(20)}` })) })).status, 200);
@@ -120,7 +120,7 @@ try {
   assert.equal((await get('/admin.css')).status, 200);
   const full = await (await get('/admin/orders/cs_test_1.json', {}, A)).json();
   assert.equal(full.payment.amount_paid, sum / 100); assert.equal(full.payment.amount_mismatch, undefined);
-  assert.equal(full.windows[0].product, 'Shutters_PVC'); assert.equal(full.customer.phone, '000'); assert.equal(full.delivery.region, 'Canterbury');
+  assert.equal(full.windows[0].product, 'Shutters_PVC'); assert.equal(full.customer.phone, '000'); assert.equal(full.delivery.region, 'Auckland');
   // the $1 test payment is admin-only and shows as TEST
   assert.equal((await get('/admin/test-payment', { redirect: 'manual' })).status, 303);
   assert.equal((await get('/admin/test-payment', { redirect: 'manual' }, cust.j)).status, 403);
@@ -169,6 +169,14 @@ try {
   const tl = timelineHtml(prog, x => String(x));
   assert.match(tl, /track__step--done"><b>Order received/); assert.match(tl, /track__step--now"><b>On its way/); assert.match(tl, /track__step--todo"><b>Delivered/);
   assert.match(timelineHtml({ ...prog, stage: 'on_hold' }, String), /Waiting for you/);
+  // enquiries from regions we do not deliver to yet go to the admins, reply-to the customer
+  assert.equal((await post('/api/enquiry', { name: '', email: 'x' })).status, 400);
+  const nq = mails.length;
+  assert.equal((await post('/api/enquiry', { name: 'Kiri', email: 'Kiri@Example.com', region: 'Otago', message: 'Dunedin, 3 windows', windows: [win()] })).status, 200);
+  assert.equal(mails.length, nq + 1); const q = mails.at(-1);
+  assert.deepEqual(q.to, ['boss@example.com', 'second@example.com']); assert.equal(q.replyTo, 'kiri@example.com');
+  assert.match(q.subject, /Kiri · Otago/); assert.match(q.text, /Dunedin, 3 windows/); assert.match(q.text, /Lounge: 1617 × 1797 mm/);
+  assert.equal((await post('/api/enquiry', { name: 'Kiri', email: 'kiri@example.com' })).status, 429);   // no repeats within a minute
   // sign out
   await post('/api/auth/logout', {}, cust.j); assert.deepEqual(await (await get('/api/me', {}, cust.j)).json(), { email: null });
   // private files stay private

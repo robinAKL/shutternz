@@ -71,13 +71,18 @@ console.log('rules: all checks passed');
   assert.equal(one.gst, 161.51); assert.equal(one.incGst, t2.total); }
 console.log('gst: consistent');
 
-// freight and the goods/freight split
-{ const w = win(); const t = cartTotals([w], 'Canterbury');
-  assert.equal(t.freight, 180); assert.equal(t.freightIncGst, 207);
+// delivery: Auckland only, $10 per m² with a $50 minimum
+{ const w = win(); const t = cartTotals([w], 'Auckland');               // 2.91 m² -> $50 minimum
+  assert.equal(t.freight, 50); assert.equal(t.freightIncGst, 57.5); assert.equal(t.delivers, true);
   assert.equal(Math.round((t.goodsIncGst + t.freightIncGst) * 100), Math.round(t.total * 100));
-  assert.equal(cartTotals([w]).freight, null); assert.equal(freightFor('Auckland'), 60); assert.equal(freightFor('Mars'), null);
-  for (const r of ['Auckland', 'Waikato', 'Otago']) { const x = cartTotals([w, win({ series: 'prime', colour: 'Golden Oak 61' })], r);
-    assert.equal(Math.round((x.goodsIncGst + x.freightIncGst) * 100), Math.round(x.total * 100)); } }
+  const big = cartTotals([w, win({ name: 'B' }), win({ name: 'C' })], 'Auckland');   // 8.73 m² -> $87.30
+  assert.equal(big.freight, 87.3);
+  const tiny = cartTotals([win({ widths: ['400', '400', '400'], heights: ['500', '500', '500'], diags: ['640', '640'] })], 'Auckland');
+  assert.equal(tiny.freight, 50);                                       // small orders still pay the minimum
+  const far = cartTotals([w], 'Canterbury'); assert.equal(far.freight, null); assert.equal(far.delivers, false);
+  assert.equal(cartTotals([w]).freight, null); assert.equal(freightFor('Mars'), null); assert.equal(freightFor('Auckland', 12.34), 123.4);
+  for (const x of [big, cartTotals([w, win({ series: 'prime', colour: 'Golden Oak 61' })], 'Auckland')])
+    assert.equal(Math.round((x.goodsIncGst + x.freightIncGst) * 100), Math.round(x.total * 100)); }
 // untrusted input is cleaned, and prices come only from the rules
 { const evil = { ...win(), exGst: 1, price: 0, name: 'x'.repeat(500), widths: ['1620', 'abc', 1621, 99], extra: 'drop me', panels: 2 };
   const c = cleanWindow(evil); assert.equal(c.name.length, 40); assert.equal(c.extra, undefined); assert.equal(c.widths.length, 3);

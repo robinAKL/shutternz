@@ -22,16 +22,23 @@ export const RULES = {
   outside: { overlap: 50, overlapMin: 20, overlapMax: 100 },     // per side, mm; industry (Q5.4)
 };
 
-/* Delivery, charged per order by region. NZD excl. GST.
-   PROVISIONAL: placeholder amounts until the real freight rates are set. */
-export const FREIGHT = { auckland: 60, north: 120, south: 180 };
+/* Delivery, NZD excl. GST. For now we deliver in Auckland only:
+   $10 per m² of shutters, $50 at least. Regions outside the list in
+   FREIGHT cannot be ordered online yet (customers send us an enquiry). */
+export const FREIGHT = { auckland: { perSqm: 10, min: 50 } };
 export const REGIONS = [
   ['Auckland', 'auckland'], ['Northland', 'north'], ['Waikato', 'north'], ['Bay of Plenty', 'north'], ['Gisborne', 'north'],
   ["Hawke's Bay", 'north'], ['Taranaki', 'north'], ['Manawatū-Whanganui', 'north'], ['Wellington', 'north'],
   ['Tasman', 'south'], ['Nelson', 'south'], ['Marlborough', 'south'], ['West Coast', 'south'], ['Canterbury', 'south'],
   ['Otago', 'south'], ['Southland', 'south'],
 ];
-export const freightFor = region => { const r = REGIONS.find(x => x[0] === region); return r ? FREIGHT[r[1]] : null; };
+const zoneOf = region => REGIONS.find(x => x[0] === region)?.[1];
+export const deliversTo = region => !!FREIGHT[zoneOf(region)];
+/* Delivery for an order of `area` m² (as charged), or null where we do not deliver yet. */
+export const freightFor = (region, area = 0) => {
+  const f = FREIGHT[zoneOf(region)];
+  return f ? ceil2(Math.max(f.min, f.perSqm * area)) : null;
+};
 
 export const PRICING = {
   rate: 370,                 // NZD per m², excl. GST — all ranges
@@ -242,12 +249,12 @@ export function cartTotals(list, region = '') {
   let goodsEx = lines.reduce((s, d) => s + d.exGst, 0);
   const topUp = lines.length && area < PRICING.minAreaOrder ? ceil2(goodsEx * (PRICING.minAreaOrder / area - 1)) : 0;
   goodsEx = ceil2(goodsEx + topUp);
-  const freight = lines.length ? freightFor(region) : 0;
+  const freight = lines.length ? freightFor(region, Math.max(area, PRICING.minAreaOrder)) : 0;
   const exGst = ceil2(goodsEx + (freight || 0));
   const gst = gstOn(exGst);
   const total = Math.round((exGst + gst) * 100) / 100;
   const freightIncGst = freight ? Math.round((freight + gstOn(freight)) * 100) / 100 : 0;
-  return { lines, area: ceil2(area), topUp, goodsEx, freight, exGst, gst, total,
+  return { lines, area: ceil2(area), topUp, goodsEx, freight, delivers: !lines.length || deliversTo(region), exGst, gst, total,
     freightIncGst, goodsIncGst: Math.round((total - freightIncGst) * 100) / 100 };
 }
 
