@@ -38,7 +38,7 @@ const newId = () => 'SNZ-' + [...randomBytes(8)].map(b => '23456789ABCDEFGHJKLMN
 // One window in a compact form (Stripe allows 500 characters per value).
 // x is what we charged for: finished width, height and ex-GST price.
 const KEYS = { n: 'name', W: 'widths', H: 'heights', D: 'diags', d: 'depth', f: 'fit', o: 'overlap', s: 'series', l: 'louvre',
-  c: 'colour', p: 'panels', y: 'layout', mo: 'midrailOpt', mp: 'midrailPos', fr: 'frame', r: 'rod', h: 'hinge',
+  c: 'colour', p: 'panels', y: 'layout', sw: 'swing', mo: 'midrailOpt', mp: 'midrailPos', fr: 'frame', r: 'rod', h: 'hinge',
   wt: 'wet', hd: 'handle', hm: 'handleMm' };
 export function packWindow(w) {
   const d = derive(w), o = {};

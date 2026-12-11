@@ -120,7 +120,7 @@ export const blankWindow = () => ({
   widths: ['', '', ''], heights: ['', '', ''], diags: ['', ''], depth: '',
   fit: null, overlap: RULES.outside.overlap,
   series: 'classic', louvre: 89, colour: 'White 01',
-  panels: null, layout: null, midrailOpt: false, midrailPos: null, frame: null,
+  panels: null, layout: null, swing: null, midrailOpt: false, midrailPos: null, frame: null,
   rod: 'Front Centre', hinge: 'standard',
 });
 
@@ -129,8 +129,31 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ceil2 = v => Math.ceil(v * 100 - 1e-9) / 100;
 const gstOn = v => Math.round(v * PRICING.gst * 100 + 1e-6) / 100;
 
+/* A layout from its groups, left to right: 'L' or 'R' (a single panel
+   hinged on that side) or 'LR' (a pair opening from the centre), with a
+   T-post between groups. Codes match the factory's (L, R, L-DR, T). */
+export function layoutFromGroups(groups) {
+  const hinges = groups.flatMap(g => g === 'LR' ? ['L', 'R'] : [g]);
+  const tAfter = []; let i = -1;
+  groups.forEach((g, k) => { i += g === 'LR' ? 2 : 1; if (k < groups.length - 1) tAfter.push(i); });
+  return {
+    code: groups.map(g => g === 'LR' ? 'L-DR' : g).join('T'),
+    groups, hinges, tAfter,
+    label: groups.map(g => g === 'LR' ? 'pair opening from the centre' : g === 'L' ? 'one hinged left' : 'one hinged right').join(' + '),
+  };
+}
+/* The same layout with its single panels hinged the way the customer chose:
+   `swing` has one 'L' or 'R' per single panel, left to right. */
+export function withSwing(layout, swing) {
+  const singles = layout.groups.filter(g => g !== 'LR').length;
+  if (typeof swing !== 'string' || swing.length !== singles || !/^[LR]*$/.test(swing)) return layout;
+  let k = 0;
+  return layoutFromGroups(layout.groups.map(g => g === 'LR' ? g : swing[k++]));
+}
+
 /* Every hinged layout for n panels: singles and centre-opening pairs,
-   separated by T-posts. Fewest T-posts first. */
+   separated by T-posts. Fewest T-posts first. Singles default to opening
+   outwards (left ones hinged left, the last one right); see withSwing. */
 export function layoutsFor(n) {
   const comps = [];
   (function rec(left, g) {
@@ -138,16 +161,7 @@ export function layoutsFor(n) {
     rec(left - 1, [...g, 1]);
     if (left >= 2) rec(left - 2, [...g, 2]);
   })(n, []);
-  const build = groups => {
-    const hinges = groups.flatMap(g => g === 'LR' ? ['L', 'R'] : [g]);
-    const tAfter = []; let i = -1;
-    groups.forEach((g, k) => { i += g === 'LR' ? 2 : 1; if (k < groups.length - 1) tAfter.push(i); });
-    return {
-      code: groups.map(g => g === 'LR' ? 'L-DR' : g).join('T'),
-      hinges, tAfter,
-      label: groups.map(g => g === 'LR' ? 'pair opening from the centre' : g === 'L' ? 'one hinged left' : 'one hinged right').join(' + '),
-    };
-  };
+  const build = layoutFromGroups;
   if (n === 1) return [build(['L']), build(['R'])];
   return comps
     .map(c => build(c.map((k, i) => k === 2 ? 'LR' : i === c.length - 1 ? 'R' : 'L')))
@@ -225,7 +239,8 @@ export function derive(c) {
   if (minPanels > R.panel.max) add(4, 'error', `This opening needs more than ${R.panel.max} panels. Contact us for a custom quote.`);
   const panels = clamp(c.panels || minPanels, minPanels, maxPanels);
   const layouts = layoutsFor(panels);
-  const layout = layouts.find(l => l.code === c.layout) || layouts[0];
+  const layoutBase = layouts.find(l => l.code === c.layout) || layouts[0];
+  const layout = withSwing(layoutBase, c.swing);
   const panelW = Math.floor((inner - layout.tAfter.length * R.tpostW) / panels);
 
   const tposts = []; // centre of each T-post, mm from the left edge of the shutter
@@ -254,7 +269,7 @@ export function derive(c) {
     issues, measured, W, H, D, depth, varW, varH, diagDiff, handleMm: handleMm || 0, clearDepth, need,
     fit, recFit, insideOk, fitsInside, overlap, opening, finished, preview: { w: fw, h: fh },
     series, colour, hex: COLOURS[colour], stained, louvre,
-    frame, recFrame, minPanels, maxPanels, panels, layouts, layout, panelW, tposts,
+    frame, recFrame, minPanels, maxPanels, panels, layouts, layoutBase, layout, panelW, tposts,
     midrailRequired, midrailAllowed, midrailCount, midrails, midRange,
     rod, hinge, extras, perSqm, trueArea, area, exGst, gst: gstOn(exGst), incGst: exGst + gstOn(exGst),
     needsReview: issues.some(i => i.level === 'review'),
@@ -298,6 +313,7 @@ export function cleanWindow(raw) {
     fit: r.fit === 'inside' || r.fit === 'outside' ? r.fit : null, overlap: str(r.overlap, 6) || b.overlap,
     series: str(r.series, 20) || b.series, louvre: +r.louvre || b.louvre, colour: str(r.colour, 40) || b.colour,
     panels: Number.isInteger(r.panels) ? r.panels : null, layout: r.layout ? str(r.layout, 40) : null,
+    swing: typeof r.swing === 'string' && /^[LR]{1,6}$/.test(r.swing) ? r.swing : null,
     midrailOpt: r.midrailOpt === true, midrailPos: Number.isFinite(+r.midrailPos) && r.midrailPos !== null ? +r.midrailPos : null,
     frame: r.frame === 'L' || r.frame === 'Z' ? r.frame : null, rod: str(r.rod, 40) || b.rod, hinge: str(r.hinge, 20) || b.hinge,
   };

@@ -102,4 +102,15 @@ console.log('gst: consistent');
   // closed louvres overlap each other and lap onto the rails: no light gap
   for (const [mm, { pitch, clear }] of Object.entries(LOUVRE_SPEC)) { const half = mm / 2 * Math.sin(1.36); assert.ok(2 * half > pitch && half > clear, mm); }
   for (const mm of [63, 76, 89, 114]) for (let len = 300; len < 2400; len += 37) { const r = louvreSection(len, mm, { railStart: true, railEnd: true }); if (r.count) assert.ok(r.rail >= 76 - 1e-9, `${mm} ${len}`); } }
+// single panels can hinge on either side (factory drawings show L T L T L and L T R T R)
+{ const { derive, withSwing, layoutsFor } = await import('../rules.js');
+  const base = { ...win(), panels: 3, layout: 'LTLTR' };
+  assert.equal(derive(base).layout.code, 'LTLTR');
+  assert.equal(derive({ ...base, swing: 'LLL' }).layout.code, 'LTLTL');
+  assert.equal(derive({ ...base, swing: 'LRR' }).layout.code, 'LTRTR');
+  assert.deepEqual(derive({ ...base, swing: 'LRR' }).layout.hinges, ['L', 'R', 'R']);
+  assert.equal(derive({ ...base, swing: 'LR' }).layout.code, 'LTLTR');            // wrong length: ignored
+  assert.equal(withSwing(layoutsFor(2)[0], 'L').code, 'L-DR');                     // a pair has no single to flip
+  assert.equal(cleanWindow({ swing: 'LRX' }).swing, null); assert.equal(cleanWindow({ swing: 'RL' }).swing, 'RL');
+  assert.equal(toOrderLine({ ...base, swing: 'LLL' }).options.layout_code, 'LTLTL'); }
 console.log('freight + clean: ok');

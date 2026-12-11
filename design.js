@@ -143,6 +143,17 @@ const stepViews = [
 
   d => {
     const counts = []; for (let n = d.minPanels; n <= d.maxPanels; n++) counts.push(n);
+    const swingQ = d => {
+      // Each single panel can hinge on either side; pairs always open from the centre.
+      const singles = d.layout.groups.map((g, k) => ({ g, k })).filter(x => x.g !== 'LR');
+      if (!singles.length) return '';
+      const now = singles.map(x => x.g).join('');
+      let pos = 0; const number = d.layout.groups.map(g => { const n = pos + 1; pos += g === 'LR' ? 2 : 1; return n; });
+      const flip = (j, side) => now.slice(0, j) + side + now.slice(j + 1);
+      return `<div class="q"><p class="q__t">${singles.length === 1 ? 'Which side is the hinge on?' : 'Which side is each hinge on?'}</p>
+        <p class="q__s">Pick the side the panel folds back to, clear of handles and furniture.${d.layout.groups.some(g => g === 'LR') ? ' Pairs always open from the centre.' : ''}</p>
+        ${singles.map((x, j) => `<div class="swing">${singles.length > 1 || d.panels > 1 ? `<span>Panel ${number[x.k]}</span>` : ''}<div class="seg">${opt('swing', flip(j, 'L'), 'Hinged left', x.g === 'L')}${opt('swing', flip(j, 'R'), 'Hinged right', x.g === 'R')}</div></div>`).join('')}</div>`;
+    };
     const dia = l => `<div class="dia" aria-hidden="true">${l.hinges.map((h, i) => `<u class="${h}"></u>${l.tAfter.includes(i) ? '<s></s>' : ''}`).join('')}</div>`;
     const slider = `<input class="range" type="range" data-f="midrailPos" min="${d.midRange[0]}" max="${d.midRange[1]}" step="5" value="${d.midrails[0] || 0}" aria-label="Mid rail height" />
       <p class="fine">${d.midrails[0]} mm from the bottom. Line it up with a bar or handle on your window.</p>`;
@@ -160,7 +171,8 @@ const stepViews = [
       <div class="seg">${counts.map(n => opt('panels', n, n, n === d.panels, { small: n === d.minPanels ? 'fewest' : '' })).join('')}</div></div>
     <div class="q"><p class="q__t">Opening layout</p><p class="q__s">The orange edge is the hinge side. A dark bar is a fixed post.</p>
       <div class="cards cards--2">${d.layouts.slice(0, 6).map((l, i) =>
-        `<button type="button" class="card${l.code === d.layout.code ? ' is-on' : ''}" data-k="layout" data-v="${attr(l.code)}">${dia(l)}<span>${l.label[0].toUpperCase() + l.label.slice(1)}${i === 0 && d.layouts.length > 1 ? ' · most popular' : ''}</span></button>`).join('')}</div></div>
+        `<button type="button" class="card${l.code === d.layoutBase.code ? ' is-on' : ''}" data-k="layout" data-v="${attr(l.code)}">${dia(l.code === d.layoutBase.code ? d.layout : l)}<span>${l.label[0].toUpperCase() + l.label.slice(1)}${i === 0 && d.layouts.length > 1 ? ' · most popular' : ''}</span></button>`).join('')}</div></div>
+    ${swingQ(d)}
     <div class="q"><p class="q__t">Mid rail</p>${mid}</div>
     ${d.fit === 'inside' ? `<div class="q"><p class="q__t">Frame</p>
       <div class="cards cards--2">
@@ -368,7 +380,8 @@ document.addEventListener('click', async e => {
   const pick = e.target.closest('[data-k]');
   if (pick && !pick.disabled) {
     const k = pick.dataset.k; cfg[k] = JSON.parse(pick.dataset.v);
-    if (k === 'panels') cfg.layout = null;
+    if (k === 'panels') { cfg.layout = null; cfg.swing = null; }
+    if (k === 'layout') cfg.swing = null;
     if (k === 'fit') cfg.frame = null;
     if (k === 'layout' && !panelsOpen) { togglePanels(true); }
     return render();

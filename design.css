@@ -195,3 +195,8 @@ body.page { overflow: auto; }
 /* ---------- delivery or pick-up ---------- */
 .choice { display: grid; gap: 8px; }
 .choice .check { margin: 0; }
+
+/* ---------- which side each single panel hinges on ---------- */
+.swing { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.swing > span { min-width: 64px; font-size: 14px; color: var(--muted, #6b6b6b); }
+.swing .seg { flex: 1; }
