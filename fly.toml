@@ -3,6 +3,9 @@ primary_region = "syd"
 
 [build]
 
+[env]
+  PUBLIC_URL = "https://shutternz.com"
+
 [http_service]
   internal_port = 8080
   force_https = true

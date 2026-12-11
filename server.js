@@ -1,0 +1,258 @@
+/* =========================================================================
+   Shutter NZ server: serves the site and takes payment with Stripe Checkout.
+
+   Orders live in Stripe, not on this server: each Checkout Session carries
+   the whole order in its metadata (the customer's own measurements and
+   choices, plus a snapshot of the size and price we charged for). The thank-
+   you page and /admin read them back from Stripe, so there is no database,
+   no disk and no webhook to set up.
+
+   Environment
+     STRIPE_SECRET_KEY  sk_… or a restricted rk_… key with Checkout Sessions: Write
+                        (checkout is off without it)
+     PUBLIC_URL         e.g. https://shutternz.com  (where Stripe sends people back)
+     ADMIN_PASSWORD     turns on /admin (user name: admin)
+     PORT               default 8080
+   ========================================================================= */
+import express from 'express';
+import Stripe from 'stripe';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { cleanWindow, derive, orderable, cartTotals, toOrderLine, REGIONS, PROVISIONAL } from './rules.js';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const PORT = +process.env.PORT || 8080;
+const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+let stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
+/* Tests swap in a stand-in Stripe client. */
+export function useStripe(client) { stripe = client; }
+
+const MAX_WINDOWS = 30;   // Stripe allows 50 metadata keys; 30 windows + 10 order keys fit
+const cents = v => Math.round(v * 100);
+const newId = () => 'SNZ-' + [...randomBytes(8)].map(b => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join('');
+
+/* ------------------------- order <-> metadata ------------------------- */
+// One window in a compact form (Stripe allows 500 characters per value).
+// x is what we charged for: finished width, height and ex-GST price.
+const KEYS = { n: 'name', W: 'widths', H: 'heights', D: 'diags', d: 'depth', f: 'fit', o: 'overlap', s: 'series', l: 'louvre',
+  c: 'colour', p: 'panels', y: 'layout', mo: 'midrailOpt', mp: 'midrailPos', fr: 'frame', r: 'rod', h: 'hinge',
+  wt: 'wet', hd: 'handle', hm: 'handleMm' };
+export function packWindow(w) {
+  const d = derive(w), o = {};
+  for (const [k, f] of Object.entries(KEYS)) if (w[f] !== null && w[f] !== '' && w[f] !== false && w[f] !== undefined) o[k] = w[f];
+  o.x = [d.finished.w, d.finished.h, d.exGst];
+  return JSON.stringify(o);
+}
+export function unpackWindow(s) {
+  let o; try { o = JSON.parse(s); } catch { return null; }
+  if (!o || typeof o !== 'object') return null;
+  const raw = {};
+  for (const [k, f] of Object.entries(KEYS)) if (k in o) raw[f] = o[k];
+  const w = cleanWindow(raw), line = toOrderLine(w);
+  const [cw, ch, cex] = Array.isArray(o.x) ? o.x : [];
+  // The rules may have changed since the order was placed: say so rather than hide it.
+  if (cw !== line.width_mm || ch !== line.height_mm || cex !== line.price.ex_gst)
+    line.charged = { width_mm: cw, height_mm: ch, ex_gst: cex, note: 'Size or price differs from today’s rules. The customer paid for this.' };
+  return line;
+}
+
+/* Rebuild and price an order from what the browser sent. Nothing the browser
+   says about price is used. Returns { error } or { order }. */
+export function buildOrder(body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const raw = Array.isArray(b.windows) ? b.windows : [];
+  if (!raw.length) return { error: 'Your cart is empty.' };
+  if (raw.length > MAX_WINDOWS) return { error: `Please split orders of more than ${MAX_WINDOWS} windows.` };
+  const windows = raw.map(cleanWindow);
+  for (const w of windows) {
+    const d = derive(w);
+    if (!orderable(d)) return { error: `“${w.name || 'A window'}” cannot be ordered yet: ${d.issues.find(i => i.level !== 'review').msg}` };
+  }
+  const c = b.customer || {}, del = b.delivery || {};
+  const s = (v, n) => (typeof v === 'string' ? v : '').trim().slice(0, n);
+  const customer = { name: s(c.name, 80), email: s(c.email, 120), phone: s(c.phone, 30) };
+  const delivery = { address: s(del.address, 200), region: s(del.region, 40) };
+  if (!customer.name || !customer.phone || !delivery.address) return { error: 'Please fill in your name, phone and delivery address.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) return { error: 'Please check your email address.' };
+  if (!REGIONS.some(r => r[0] === delivery.region)) return { error: 'Please choose a region.' };
+  const packed = windows.map(packWindow);
+  if (packed.some(p => p.length > 500)) return { error: 'One of your windows has too much text in it. Please shorten its name.' };
+  const t = cartTotals(windows, delivery.region);
+  return {
+    order: {
+      id: newId(), customer, delivery, packed,
+      installation_requested: delivery.region === 'Auckland' && b.install === true,
+      windows: windows.map(toOrderLine),
+      totals: { area_sqm: t.area, minimum_order_top_up: t.topUp, goods_ex_gst: t.goodsEx, freight_ex_gst: t.freight,
+        ex_gst: t.exGst, gst: t.gst, total: t.total, goods_inc_gst: t.goodsIncGst, freight_inc_gst: t.freightIncGst, currency: 'NZD' },
+    },
+  };
+}
+
+function toMetadata(o) {
+  const t = o.totals, m = {
+    order_id: o.id, name: o.customer.name, phone: o.customer.phone,
+    address: o.delivery.address, region: o.delivery.region, install: o.installation_requested ? 'yes' : 'no',
+    totals: [t.area_sqm, t.minimum_order_top_up, t.goods_ex_gst, t.freight_ex_gst, t.gst, t.total].join('|'),
+    rules: PROVISIONAL ? 'provisional' : 'final', windows: String(o.packed.length),
+  };
+  o.packed.forEach((p, i) => { m[`w${i + 1}`] = p; });
+  return m;
+}
+
+/* A Checkout Session read back as an order. */
+export function fromSession(s) {
+  const m = s?.metadata || {};
+  if (!m.order_id) return null;
+  const [area, topUp, goodsEx, freightEx, gst, total] = String(m.totals || '').split('|').map(Number);
+  const windows = Array.from({ length: Math.min(+m.windows || 0, MAX_WINDOWS) }, (_, i) => unpackWindow(m[`w${i + 1}`])).filter(Boolean);
+  const status = s.payment_status === 'paid' ? 'paid' : s.status === 'expired' ? 'expired' : 'awaiting_payment';
+  return {
+    id: m.order_id, test: m.test === 'yes', created: new Date(s.created * 1000).toISOString(), status, provisional_rules: m.rules !== 'final',
+    customer: { name: m.name, email: s.customer_details?.email || s.customer_email || '', phone: m.phone },
+    delivery: { address: m.address, region: m.region },
+    installation_requested: m.install === 'yes',
+    windows,
+    totals: { area_sqm: area, minimum_order_top_up: topUp, goods_ex_gst: goodsEx, freight_ex_gst: freightEx, gst, total, currency: 'NZD' },
+    payment: { stripe_session: s.id, stripe_payment_intent: s.payment_intent || null,
+      amount_paid: status === 'paid' ? s.amount_total / 100 : 0,
+      ...(status === 'paid' && s.amount_total !== cents(total) ? { amount_mismatch: true } : {}) },
+  };
+}
+
+/* -------------------------------- app --------------------------------- */
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', true);
+app.use(express.json({ limit: '200kb' }));
+
+app.get('/api/config', (req, res) => res.json({ payments: !!stripe }));
+
+app.post('/api/checkout', async (req, res) => {
+  if (!stripe) return res.status(503).json({ error: 'Online payment is not switched on yet. Please contact us to order.' });
+  const { error, order } = buildOrder(req.body);
+  if (error) return res.status(400).json({ error });
+  try {
+    const n = order.windows.length, t = order.totals;
+    const line_items = [{
+      quantity: 1,
+      price_data: { currency: 'nzd', unit_amount: cents(t.goods_inc_gst),
+        product_data: { name: `Made-to-measure plantation shutters · ${n} window${n === 1 ? '' : 's'}`,
+          description: order.windows.map(w => `${w.window_name} ${w.width_mm}×${w.height_mm}`).join(', ').slice(0, 480) } },
+    }];
+    if (t.freight_inc_gst) line_items.push({ quantity: 1, price_data: { currency: 'nzd', unit_amount: cents(t.freight_inc_gst),
+      product_data: { name: `Delivery · ${order.delivery.region}` } } });
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items,
+      customer_email: order.customer.email,
+      client_reference_id: order.id,
+      metadata: toMetadata(order),
+      payment_intent_data: { metadata: { order_id: order.id }, description: `Shutter NZ order ${order.id}` },
+      success_url: `${PUBLIC_URL}/order.html?id=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${PUBLIC_URL}/design.html?cancelled=1`,
+    });
+    res.json({ url: session.url, id: order.id });
+  } catch (e) {
+    console.error('checkout', e.message);
+    res.status(502).json({ error: 'We could not start the payment. Please try again in a moment.' });
+  }
+});
+
+// The thank-you page. The session id in the link proves it is the customer's own order.
+app.get('/api/order', async (req, res) => {
+  const id = String(req.query.id || ''), sid = String(req.query.session_id || '');
+  if (!stripe || !/^cs_\w+$/.test(sid)) return res.status(404).json({ error: 'Order not found.' });
+  let o = null;
+  try { o = fromSession(await stripe.checkout.sessions.retrieve(sid)); } catch (e) { console.error('order lookup', e.message); }
+  if (!o || o.id !== id) return res.status(404).json({ error: 'Order not found.' });
+  res.json({
+    id: o.id, status: o.status, email: o.customer.email, region: o.delivery.region,
+    installation_requested: o.installation_requested, total: o.totals.total,
+    windows: o.windows.map(w => ({ name: w.window_name, width_mm: w.charged?.width_mm ?? w.width_mm, height_mm: w.charged?.height_mm ?? w.height_mm, review: w.needs_review.length > 0 })),
+  });
+});
+
+/* ------------------------------- admin -------------------------------- */
+function adminAuth(req, res, next) {
+  if (!ADMIN_PASSWORD) return res.status(404).end();
+  const [, b64] = (req.headers.authorization || '').split(' ');
+  const [user, pass] = Buffer.from(b64 || '', 'base64').toString().split(/:(.*)/s);
+  const a = Buffer.from(pass || ''), b = Buffer.from(ADMIN_PASSWORD);
+  if (user === 'admin' && a.length === b.length && timingSafeEqual(a, b)) return next();
+  res.set('WWW-Authenticate', 'Basic realm="orders"').status(401).send('Sign in required');
+}
+async function listOrders(all) {
+  const out = [];
+  let starting_after;
+  for (let page = 0; page < 5; page++) {      // the latest 500 checkouts
+    const r = await stripe.checkout.sessions.list({ limit: 100, ...(starting_after ? { starting_after } : {}) });
+    for (const s of r.data) { const o = fromSession(s); if (o && (all || o.status === 'paid')) out.push(o); }
+    if (!r.has_more || !r.data.length) break;
+    starting_after = r.data[r.data.length - 1].id;
+  }
+  return out;
+}
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+app.get('/admin', adminAuth, async (req, res) => {
+  if (!stripe) return res.status(503).send('Stripe is not set up.');
+  const all = req.query.all === '1';
+  let orders;
+  try { orders = await listOrders(all); } catch (e) { console.error('admin', e.message); return res.status(502).send('Could not read orders from Stripe.'); }
+  res.set('Cache-Control', 'no-store').send(`<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Orders</title>
+<style>body{font:15px system-ui;margin:24px;color:#222}table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}.paid{color:#1f6b46;font-weight:600}.warn{color:#a4471b}.n{text-align:right}</style>
+<h1>${all ? 'All checkouts' : 'Paid orders'} (${orders.length})</h1>
+<p>${all ? '<a href="/admin">Show paid orders only</a>' : '<a href="/admin?all=1">Include unpaid and expired checkouts</a>'} · <a href="/admin/test-payment">Make a $1 test payment</a></p>
+<table><tr><th>Order</th><th>Date</th><th>Status</th><th>Customer</th><th>Delivery</th><th>Windows</th><th class="n">Total</th></tr>
+${orders.map(o => `<tr><td><a href="/admin/orders/${h(o.payment.stripe_session)}">${h(o.id)}</a></td><td>${h(o.created.slice(0, 16).replace('T', ' '))}</td>
+<td class="${o.status === 'paid' ? 'paid' : ''}">${o.test ? '<b class="warn">TEST</b> ' : ''}${h(o.status)}${o.windows.some(w => w.needs_review.length) ? '<br><span class="warn">needs review</span>' : ''}${o.installation_requested ? '<br>install quote' : ''}${o.payment.amount_mismatch ? '<br><span class="warn">amount mismatch</span>' : ''}</td>
+<td>${h(o.customer.name)}<br>${h(o.customer.email)}<br>${h(o.customer.phone)}</td><td>${h(o.delivery.address)}<br>${h(o.delivery.region)}</td>
+<td>${o.windows.map(w => `${h(w.window_name)} ${h(w.charged?.width_mm ?? w.width_mm)}×${h(w.charged?.height_mm ?? w.height_mm)}${w.charged ? ' <span class="warn">*</span>' : ''}`).join('<br>')}</td><td class="n">$${h((o.totals.total || 0).toFixed(2))}</td></tr>`).join('')}</table>`);
+});
+/* A $1 payment through the real checkout, to check money arrives in Stripe.
+   Shows in /admin as a TEST order; refund it from the Stripe dashboard. */
+app.get('/admin/test-payment', adminAuth, async (req, res) => {
+  if (!stripe) return res.status(503).send('Stripe is not set up.');
+  const id = newId();
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: [{ quantity: 1, price_data: { currency: 'nzd', unit_amount: 100, product_data: { name: 'Shutter NZ test payment' } } }],
+      client_reference_id: id,
+      metadata: { order_id: id, test: 'yes', name: 'TEST payment', phone: '-', address: '-', region: '-', install: 'no',
+        totals: '0|0|0.87|0|0.13|1', rules: 'final', windows: '0' },
+      payment_intent_data: { metadata: { order_id: id, test: 'yes' }, description: `Shutter NZ TEST payment ${id}` },
+      success_url: `${PUBLIC_URL}/order.html?id=${id}&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${PUBLIC_URL}/admin`,
+    });
+    res.redirect(303, session.url);
+  } catch (e) { console.error('test payment', e.message); res.status(502).send('Could not start the test payment: ' + h(e.message)); }
+});
+app.get('/admin/orders/:sid', adminAuth, async (req, res) => {
+  if (!stripe || !/^cs_\w+$/.test(req.params.sid)) return res.status(404).send('Not found');
+  try {
+    const o = fromSession(await stripe.checkout.sessions.retrieve(req.params.sid));
+    if (!o) return res.status(404).send('Not found');
+    res.set('Cache-Control', 'no-store').json(o);
+  } catch { res.status(404).send('Not found'); }
+});
+
+/* ------------------------------- static ------------------------------- */
+// Only top-level page files are public; source, tests and docs never are.
+const PUBLIC = /^\/[\w-]+\.(html|js|css)$/;
+const PRIVATE = new Set(['/server.js']);
+app.get('/', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(ROOT, 'index.html')));
+app.get(PUBLIC, (req, res, next) => {
+  if (PRIVATE.has(req.path)) return next();
+  res.set('Cache-Control', 'no-cache');   // revalidated by ETag, so a deploy is picked up at once
+  res.sendFile(path.join(ROOT, req.path), err => err && next());
+});
+app.use((req, res) => res.status(404).send('Not found'));
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const key = process.env.STRIPE_SECRET_KEY || '';
+  app.listen(PORT, () => console.log(`Shutter NZ on ${PUBLIC_URL} · payments ${!stripe ? 'off' : /_live_/.test(key) ? 'LIVE' : 'test mode'}`));
+}
+export { app };

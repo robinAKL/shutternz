@@ -22,6 +22,17 @@ export const RULES = {
   outside: { overlap: 50, overlapMin: 20, overlapMax: 100 },     // per side, mm; industry (Q5.4)
 };
 
+/* Delivery, charged per order by region. NZD excl. GST.
+   PROVISIONAL: placeholder amounts until the real freight rates are set. */
+export const FREIGHT = { auckland: 60, north: 120, south: 180 };
+export const REGIONS = [
+  ['Auckland', 'auckland'], ['Northland', 'north'], ['Waikato', 'north'], ['Bay of Plenty', 'north'], ['Gisborne', 'north'],
+  ["Hawke's Bay", 'north'], ['Taranaki', 'north'], ['Manawatū-Whanganui', 'north'], ['Wellington', 'north'],
+  ['Tasman', 'south'], ['Nelson', 'south'], ['Marlborough', 'south'], ['West Coast', 'south'], ['Canterbury', 'south'],
+  ['Otago', 'south'], ['Southland', 'south'],
+];
+export const freightFor = region => { const r = REGIONS.find(x => x[0] === region); return r ? FREIGHT[r[1]] : null; };
+
 export const PRICING = {
   rate: 370,                 // NZD per m², excl. GST — all ranges
   gst: 0.15,
@@ -221,15 +232,41 @@ export const stepIssues = (d, step) => d.issues.filter(i => i.step === step);
 export const stepBlocked = (d, step) => d.issues.some(i => i.step === step && i.level !== 'review');
 export const orderable = d => !d.issues.some(i => i.level !== 'review');
 
-/* Order totals. The supplier charges at least 1 m² per order. */
-export function cartTotals(list) {
+/* Order totals. The supplier charges at least 1 m² per order. Delivery is
+   added once a region is known (freight is null until then).
+   goodsIncGst is the shutters' share of the total, freightIncGst the rest:
+   the two always add up to total, to the cent. */
+export function cartTotals(list, region = '') {
   const lines = list.map(derive);
   const area = lines.reduce((s, d) => s + d.area, 0);
-  let exGst = lines.reduce((s, d) => s + d.exGst, 0);
-  const topUp = lines.length && area < PRICING.minAreaOrder ? ceil2(exGst * (PRICING.minAreaOrder / area - 1)) : 0;
-  exGst = ceil2(exGst + topUp);
+  let goodsEx = lines.reduce((s, d) => s + d.exGst, 0);
+  const topUp = lines.length && area < PRICING.minAreaOrder ? ceil2(goodsEx * (PRICING.minAreaOrder / area - 1)) : 0;
+  goodsEx = ceil2(goodsEx + topUp);
+  const freight = lines.length ? freightFor(region) : 0;
+  const exGst = ceil2(goodsEx + (freight || 0));
   const gst = gstOn(exGst);
-  return { lines, area: ceil2(area), topUp, exGst, gst, total: exGst + gst };
+  const total = Math.round((exGst + gst) * 100) / 100;
+  const freightIncGst = freight ? Math.round((freight + gstOn(freight)) * 100) / 100 : 0;
+  return { lines, area: ceil2(area), topUp, goodsEx, freight, exGst, gst, total,
+    freightIncGst, goodsIncGst: Math.round((total - freightIncGst) * 100) / 100 };
+}
+
+/* Rebuild a window from untrusted input (the browser's cart): known fields
+   only, with their expected types. Prices are always recomputed from this. */
+export function cleanWindow(raw) {
+  const b = blankWindow(), r = raw && typeof raw === 'object' ? raw : {};
+  const str = (v, n) => typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : '';
+  const list = (v, n) => Array.from({ length: n }, (_, i) => str(Array.isArray(v) ? v[i] : '', 6));
+  return {
+    ...b,
+    id: str(r.id, 40) || b.id, name: str(r.name, 40), wet: r.wet === true, handle: r.handle === true, handleMm: str(r.handleMm, 6),
+    widths: list(r.widths, 3), heights: list(r.heights, 3), diags: list(r.diags, 2), depth: str(r.depth, 6),
+    fit: r.fit === 'inside' || r.fit === 'outside' ? r.fit : null, overlap: str(r.overlap, 6) || b.overlap,
+    series: str(r.series, 20) || b.series, louvre: +r.louvre || b.louvre, colour: str(r.colour, 40) || b.colour,
+    panels: Number.isInteger(r.panels) ? r.panels : null, layout: r.layout ? str(r.layout, 40) : null,
+    midrailOpt: r.midrailOpt === true, midrailPos: Number.isFinite(+r.midrailPos) && r.midrailPos !== null ? +r.midrailPos : null,
+    frame: r.frame === 'L' || r.frame === 'Z' ? r.frame : null, rod: str(r.rod, 40) || b.rod, hinge: str(r.hinge, 20) || b.hinge,
+  };
 }
 
 /* One window in the shape the supplier's order form expects. */

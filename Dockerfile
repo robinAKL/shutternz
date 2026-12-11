@@ -1,4 +1,8 @@
-# Static site served by nginx. Only the public files are copied in (see .dockerignore).
-FROM nginx:1.27-alpine
-COPY . /usr/share/nginx/html
-RUN mv /usr/share/nginx/html/nginx.conf /etc/nginx/conf.d/default.conf
+# Node server: serves the site, takes Stripe payments, orders are kept in Stripe.
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production PORT=8080
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY . .
+CMD ["node", "server.js"]

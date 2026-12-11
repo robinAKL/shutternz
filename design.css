@@ -153,3 +153,11 @@ pre.json { background: var(--slate-d); color: #dfe6e9; padding: 14px; border-rad
 .more details { border-bottom: 1px solid var(--line); }
 .more summary { cursor: pointer; padding: 12px 0; font-weight: 500; }
 .more p { color: var(--ink-2); font-size: 15px; padding-bottom: 14px; max-width: 56ch; }
+
+/* ---------- order confirmation ---------- */
+body.page { overflow: auto; }
+.doc { max-width: 680px; margin: 0 auto; padding: calc(var(--top) + 40px) 20px 60px; }
+.doc .spec { margin: 20px 0 28px; }
+.next { padding-left: 20px; margin: 8px 0 28px; color: var(--ink-2); }
+.next li { margin-bottom: 8px; }
+.note a, .lede a { color: inherit; }

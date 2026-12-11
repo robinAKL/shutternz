@@ -1,11 +1,14 @@
-# Keep everything that is not part of the public site out of the image
+# Only the site and server go into the image
 .git
 .gitignore
 .claude
 docs
 tests
+data
+node_modules
 Dockerfile
 .dockerignore
 fly.toml
-README.md
+nginx.conf
 *.md
+.env

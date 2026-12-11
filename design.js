@@ -1,6 +1,6 @@
 import {
   PROVISIONAL, RULES, PRICING, SERIES, LOUVRES, RODS, HINGES, STEPS, COLOURS,
-  blankWindow, derive, stepIssues, stepBlocked, orderable, cartTotals, toOrderLine,
+  blankWindow, derive, stepIssues, stepBlocked, orderable, cartTotals, REGIONS,
 } from './rules.js';
 import { createViewer } from './viewer.js';
 
@@ -15,7 +15,6 @@ const money = v => nzd.format(v);
 const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
-const REGIONS = ['Auckland', 'Northland', 'Waikato', 'Bay of Plenty', 'Gisborne', "Hawke's Bay", 'Taranaki', 'Manawatū-Whanganui', 'Wellington', 'Tasman', 'Nelson', 'Marlborough', 'West Coast', 'Canterbury', 'Otago', 'Southland'];
 const GUIDES = {
   'widths.0': 'Width · top', 'widths.1': 'Width · middle', 'widths.2': 'Width · bottom',
   'heights.0': 'Height · left', 'heights.1': 'Height · centre', 'heights.2': 'Height · right',
@@ -38,8 +37,12 @@ let cfg = draft?.cfg || blankWindow();
 }
 let step = draft?.step || 0, reached = draft?.reached || 0;
 let view = 'wizard', editing = draft?.editing || false;
-let customer = { name: '', email: '', phone: '', address: '', region: '', install: false };
-let placed = null, triedSubmit = false, panelsOpen = false;
+let customer = { name: '', email: '', phone: '', address: '', region: '', install: false, ...load('snz.customer', {}) };
+let triedSubmit = false, panelsOpen = false, paying = false, payError = '', notice = '';
+if (new URLSearchParams(location.search).get('cancelled') && cart.length) {   // back from Stripe without paying
+  view = 'checkout'; notice = 'Payment cancelled. Nothing was charged, and your cart is just as you left it.';
+  history.replaceState(null, '', location.pathname);
+}
 
 const app = $('#app'), panel = $('#panel'), bar = $('#bar');
 const viewer = createViewer($('#view'), $('#guideLabel'));
@@ -199,10 +202,10 @@ const stepViews = [
 /* --------------------------- cart / checkout -------------------------- */
 function totalsTable(t) {
   return `<table class="spec"><tbody>
-    <tr><th>${t.lines.length} window${t.lines.length === 1 ? '' : 's'}, ${t.area.toFixed(2)} m²</th><td class="num">${money(t.exGst - t.topUp)}</td></tr>
+    <tr><th>${t.lines.length} window${t.lines.length === 1 ? '' : 's'}, ${t.area.toFixed(2)} m²</th><td class="num">${money(t.goodsEx - t.topUp)}</td></tr>
     ${t.topUp ? `<tr><th>Minimum order of ${PRICING.minAreaOrder} m²</th><td class="num">${money(t.topUp)}</td></tr>` : ''}
+    <tr><th>${t.freight === null ? 'Delivery, New Zealand-wide' : `Delivery to ${esc(customer.region)}`}</th><td class="num">${t.freight === null ? 'Set by region at checkout' : money(t.freight)}</td></tr>
     <tr><th>GST 15%</th><td class="num">${money(t.gst)}</td></tr>
-    <tr><th>Delivery, New Zealand-wide</th><td class="num">Confirmed with your order</td></tr>
   </tbody><tfoot><tr><th>Total</th><td class="num">${money(t.total)}</td></tr></tfoot></table>`;
 }
 const views = {
@@ -218,28 +221,40 @@ const views = {
       </article>`; }).join('')}</div>${totalsTable(t)}`;
   },
   checkout: () => {
-    const t = cartTotals(cart), miss = k => triedSubmit && !customer[k].trim();
+    const t = cartTotals(cart, customer.region), miss = k => triedSubmit && !customer[k].trim();
     const inp = (k, label, type = 'text', cls = '', ac = '') => `<label class="${cls}">${label}<input class="field" type="${type}" data-c="${k}" autocomplete="${ac}" value="${esc(customer[k])}"${miss(k) ? ' aria-invalid="true" style="border-color:var(--bad)"' : ''} /></label>`;
     return `<p class="kicker">Checkout</p><h1 class="h">Where is it <em>going?</em></h1>
+      ${notice ? `<p class="note">${esc(notice)}</p>` : ''}
       <p class="lede">We deliver across New Zealand. Fit them yourself with our <a href="install.html" target="_blank" rel="noopener">step-by-step 3D guide</a>, or book installation in Auckland.</p>
       <div class="form">${inp('name', 'Full name', 'text', '', 'name')}${inp('phone', 'Phone', 'tel', '', 'tel')}${inp('email', 'Email', 'email', 'full', 'email')}${inp('address', 'Delivery address', 'text', 'full', 'street-address')}
-        <label class="full">Region<select class="field" data-c="region"${miss('region') ? ' style="border-color:var(--bad)"' : ''}><option value="">Choose a region</option>${REGIONS.map(r => `<option${r === customer.region ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label></div>
+        <label class="full">Region<select class="field" data-c="region"${miss('region') ? ' style="border-color:var(--bad)"' : ''}><option value="">Choose a region</option>${REGIONS.map(([r]) => `<option${r === customer.region ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select></label></div>
       ${customer.region === 'Auckland' ? `<label class="check"><input type="checkbox" data-c="install"${customer.install ? ' checked' : ''} /><span><b style="font-weight:500">I’d like you to install them.</b><br><span class="fine">Installation is charged separately. We will send you a quote with your order confirmation. Leave this unticked to fit them yourself with our 3D guide.</span></span></label>`
         : customer.region ? `<p class="note">You will fit these yourself. Our <a href="install.html" target="_blank" rel="noopener">3D guide</a> walks you through every step. Our installers work in Auckland only.</p>` : ''}
       ${triedSubmit && missing().length ? `<p class="note note--error">Please fill in: ${missing().join(', ')}.</p>` : ''}
+      ${payError ? `<p class="note note--error">${esc(payError)}</p>` : ''}
       ${totalsTable(t)}
-      <p class="fine">You pay nothing now. We check every measurement, confirm delivery, then send your invoice.</p>`;
+      <p class="fine">You pay securely with Stripe. Before we make anything, we check every measurement and contact you if something needs confirming. If we cannot make your order, we refund you in full.</p>`;
   },
-  done: () => `<p class="kicker">Order ${esc(placed.reference)}</p><h1 class="h">Order <em>prepared.</em></h1>
-    <p class="note note--review">Demo mode: this order has not been sent anywhere. The site is not yet connected to an order system or a payment provider.</p>
-    <p class="lede">This is the order as our team and the supplier would receive it.</p>
-    <pre class="json">${esc(JSON.stringify(placed, null, 2))}</pre>`,
 };
 const LABELS = { name: 'full name', phone: 'phone', email: 'email', address: 'delivery address', region: 'region' };
 const missing = () => Object.keys(LABELS).filter(k => !customer[k].trim()).map(k => LABELS[k]);
 
-/* Not connected yet: this is the single place an order leaves the page. */
-async function submitOrder(order) { return { ...order, reference: 'DEMO-' + Date.now().toString(36).toUpperCase() }; }
+/* The single place an order leaves the page. The server re-prices everything
+   from the cart and hands back a Stripe payment page. */
+async function submitOrder() {
+  const res = await fetch('/api/checkout', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      windows: cart,
+      customer: { name: customer.name, email: customer.email, phone: customer.phone },
+      delivery: { address: customer.address, region: customer.region },
+      install: customer.region === 'Auckland' && customer.install,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.url) throw new Error(data.error || 'We could not start the payment. Please try again.');
+  return data.url;
+}
 
 /* -------------------------------- bar --------------------------------- */
 function barHtml(d) {
@@ -253,10 +268,10 @@ function barHtml(d) {
       ? b('add', editing ? 'Save changes' : 'Add to cart', { disabled: !orderable(d) })
       : b('next', 'Next', { disabled: stepBlocked(d, step) })}</div>`;
   }
-  const t = cartTotals(cart), price = `<div class="bar__price"><b>${money(t.total)}</b><span>${cart.length} window${cart.length === 1 ? '' : 's'} · incl. GST</span></div>`;
+  const t = cartTotals(cart, view === 'checkout' ? customer.region : ''), price = `<div class="bar__price"><b>${money(t.total)}</b><span>${cart.length} window${cart.length === 1 ? '' : 's'} · incl. GST</span></div>`;
   if (view === 'cart') return `${cart.length ? price : '<div></div>'}<div class="bar__nav">${b('new', cart.length ? 'Add another window' : 'Design a window', { line: !!cart.length })}${cart.length ? b('checkout', 'Checkout') : ''}</div>`;
-  if (view === 'checkout') return `${price}<div class="bar__nav">${b('cart', 'Back to cart', { line: true })}${b('submit', 'Send order')}</div>`;
-  return `<div></div><div class="bar__nav">${b('cart', 'Back to cart', { line: true })}${b('reset', 'Start a new order')}</div>`;
+  if (view === 'checkout') return `${price}<div class="bar__nav">${b('cart', 'Back to cart', { line: true })}${b('submit', paying ? 'Opening payment…' : `Pay ${money(t.total)}`, { disabled: paying || t.freight === null && !!customer.region })}</div>`;
+  return '';
 }
 
 /* ------------------------------- render ------------------------------- */
@@ -286,7 +301,7 @@ function render() {
     const el = panel.querySelector(isC ? `[data-c="${key}"]` : `[data-f="${key}"]`);
     if (el) { el.focus({ preventScroll: true }); if (pos != null && el.setSelectionRange && el.type !== 'range') try { el.setSelectionRange(pos, pos); } catch { /* not a text field */ } }
   }
-  save('snz.cart', cart); save('snz.draft', { cfg, step, reached, editing });
+  save('snz.cart', cart); save('snz.draft', { cfg, step, reached, editing }); save('snz.customer', customer);
 }
 function go(v, s = step) {
   view = v; step = s; reached = Math.max(reached, s);
@@ -344,18 +359,12 @@ document.addEventListener('click', async e => {
   else if (act === 'cart') go('cart', step);
   else if (act === 'checkout') { triedSubmit = false; go('checkout', step); }
   else if (act === 'submit') {
-    triedSubmit = true; if (missing().length) return render();
-    const t = cartTotals(cart);
-    placed = await submitOrder({
-      customer: { name: customer.name.trim(), email: customer.email.trim(), phone: customer.phone.trim() },
-      delivery: { address: customer.address.trim(), region: customer.region },
-      installation_requested: customer.region === 'Auckland' && customer.install,
-      windows: cart.map(toOrderLine),
-      totals: { area_sqm: t.area, minimum_order_top_up: t.topUp, ex_gst: t.exGst, gst: t.gst, total: t.total, currency: 'NZD' },
-    });
-    go('done', step);
+    triedSubmit = true; payError = ''; notice = '';
+    if (missing().length) return render();
+    paying = true; render();
+    try { const url = await submitOrder(); location.assign(url); }
+    catch (err) { paying = false; payError = err.message; render(); }
   }
-  else if (act === 'reset') { cart = []; placed = null; cfg = blankWindow(); reached = 0; go('wizard', 0); }
 });
 $('#cartBtn').addEventListener('click', () => go('cart', step));
 $('#btnOpen').addEventListener('click', () => togglePanels(!panelsOpen));

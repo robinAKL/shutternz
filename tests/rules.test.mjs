@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { derive, blankWindow, layoutsFor, cartTotals, toOrderLine, orderable } from '../rules.js';
+import { derive, blankWindow, layoutsFor, cartTotals, toOrderLine, orderable, cleanWindow, freightFor } from '../rules.js';
 
 const win = o => ({ ...blankWindow(), name: 'Lounge', widths: [1620, 1622, 1621], heights: [1800, 1801, 1800], diags: [2421, 2423], depth: 70, ...o });
 
@@ -70,3 +70,18 @@ console.log('rules: all checks passed');
 { const w = win(); const one = derive(w), t2 = cartTotals([w]);
   assert.equal(one.gst, 161.51); assert.equal(one.incGst, t2.total); }
 console.log('gst: consistent');
+
+// freight and the goods/freight split
+{ const w = win(); const t = cartTotals([w], 'Canterbury');
+  assert.equal(t.freight, 180); assert.equal(t.freightIncGst, 207);
+  assert.equal(Math.round((t.goodsIncGst + t.freightIncGst) * 100), Math.round(t.total * 100));
+  assert.equal(cartTotals([w]).freight, null); assert.equal(freightFor('Auckland'), 60); assert.equal(freightFor('Mars'), null);
+  for (const r of ['Auckland', 'Waikato', 'Otago']) { const x = cartTotals([w, win({ series: 'prime', colour: 'Golden Oak 61' })], r);
+    assert.equal(Math.round((x.goodsIncGst + x.freightIncGst) * 100), Math.round(x.total * 100)); } }
+// untrusted input is cleaned, and prices come only from the rules
+{ const evil = { ...win(), exGst: 1, price: 0, name: 'x'.repeat(500), widths: ['1620', 'abc', 1621, 99], extra: 'drop me', panels: 2 };
+  const c = cleanWindow(evil); assert.equal(c.name.length, 40); assert.equal(c.extra, undefined); assert.equal(c.widths.length, 3);
+  assert.equal(c.price, undefined); assert.equal(c.exGst, undefined);
+  assert.deepEqual(derive(cleanWindow(win())).finished, derive(win()).finished);
+  assert.equal(derive(cleanWindow(win())).exGst, derive(win()).exGst); }
+console.log('freight + clean: ok');

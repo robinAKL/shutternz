@@ -5,13 +5,12 @@ Three.js (WebGL), GSAP ScrollTrigger and Lenis.
 
 ## Run locally
 
-Any static file server works, for example:
-
 ```
-python -m http.server 4321
+npm install
+npm start
 ```
 
-Then open http://localhost:4321.
+Then open http://localhost:8080.
 
 ## Files
 
@@ -32,11 +31,32 @@ design the shutter, add it to a cart and check out.
 - `design.js`, `design.css` — the seven-step wizard, cart and checkout.
 - `tests/rules.test.mjs` — run with `node tests/rules.test.mjs`.
 
-Checkout is in demo mode: `submitOrder()` in `design.js` is the single place an
-order leaves the page, and it is not connected to anything yet.
+`submitOrder()` in `design.js` is the single place an order leaves the page;
+it posts the cart to the server, which returns a Stripe payment page.
 
 ## Installation guide
 
 `install.html` + `install.js` — a six-step 3D animation of fitting a hinged,
 inside-mount shutter. It is a general method; supplier-specific hardware is
 listed as open questions in `docs/install-video-script.md`.
+
+## Server and payments
+
+`server.js` serves the site and takes payment with Stripe Checkout. Prices are
+always recomputed on the server from `rules.js`.
+
+Orders are kept in Stripe, not on the server: each Checkout Session carries the
+order in its metadata (the customer's measurements and choices, plus the size
+and price charged). The thank-you page and `/admin` read them back from Stripe,
+so there is no database, disk or webhook.
+
+```
+npm install
+npm test
+npm start            # http://localhost:8080
+```
+
+Environment: `STRIPE_SECRET_KEY` (a restricted `rk_` key with Checkout
+Sessions: Write is enough), `PUBLIC_URL`, `ADMIN_PASSWORD` (turns on `/admin`,
+user `admin`), `PORT`. Without `STRIPE_SECRET_KEY` the site works but checkout
+is switched off.
