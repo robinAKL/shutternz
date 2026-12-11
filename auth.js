@@ -20,6 +20,8 @@ const PROD = process.env.NODE_ENV === 'production';
 const SECRET = process.env.AUTH_SECRET || randomBytes(32).toString('hex');
 const ADMINS = new Set((process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
 const MAIL_FROM = process.env.MAIL_FROM || 'Shutter NZ <no-reply@shutternz.com>';
+// Replies to our emails reach a real inbox (forwarded by ImprovMX).
+export const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'hello@shutternz.com';
 const CODE_TTL = 10 * 60e3, SESSION_TTL = 30 * 864e5, TRIES = 5;
 const COOKIE = 'snz_session', PENDING_COOKIE = 'snz_code';
 
@@ -72,7 +74,7 @@ async function defaultSendMail({ to, subject, text, html, replyTo }) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: MAIL_FROM, to: Array.isArray(to) ? to : [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    body: JSON.stringify({ from: MAIL_FROM, to: Array.isArray(to) ? to : [to], subject, text, html, reply_to: replyTo || CONTACT_EMAIL }),
   });
   if (!r.ok) throw new Error(`Resend ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
@@ -91,7 +93,7 @@ export function mountAuth(app) {
     try {
       await sendMail({
         to: email, subject: `Your Shutter NZ sign-in code: ${code}`,
-        text: `Your Shutter NZ sign-in code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.`,
+        text: `Your Shutter NZ sign-in code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email.\n\nQuestions? ${CONTACT_EMAIL}`,
         html: `<div style="font-family:system-ui,sans-serif;font-size:16px;color:#222"><p>Your Shutter NZ sign-in code is</p><p style="font-size:32px;letter-spacing:6px;font-weight:600;margin:12px 0">${code}</p><p style="color:#666;font-size:14px">It works for 10 minutes. If you did not ask for it, you can ignore this email.</p></div>`,
       });
     } catch (e) {

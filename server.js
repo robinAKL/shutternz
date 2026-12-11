@@ -19,7 +19,7 @@ import Stripe from 'stripe';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mountAuth, requireAdmin, currentEmail, mail, adminEmails, tooMany, validEmail, normEmail } from './auth.js';
+import { mountAuth, requireAdmin, currentEmail, mail, adminEmails, tooMany, validEmail, normEmail, CONTACT_EMAIL } from './auth.js';
 import { STAGES, ALL_STAGES, stageInfo } from './stages.js';
 import { cleanWindow, derive, orderable, cartTotals, toOrderLine, REGIONS, PROVISIONAL, deliversTo, PICKUP } from './rules.js';
 
@@ -392,12 +392,12 @@ app.post('/admin/orders/:sid/progress', requireAdmin, express.urlencoded({ exten
     const track = tracking[1] || tracking[2] ? `${tracking[0] || 'Tracking'}${tracking[1] ? ' ' + tracking[1] : ''}${url ? ` — ${url}` : ''}` : '';
     try {
       await mail({ to: o.customer.email, subject: `Your Shutter NZ order ${o.id}: ${st.label}`,
-        text: `Hi ${o.customer.name},\n\nYour order ${o.id} is now: ${st.label}.\n${st.text}\n${note ? `\nA note from us:\n${note}\n` : ''}${track ? `\n${track}\n` : ''}\nSee your order at any time: ${link}\n(sign in with ${o.customer.email})\n\nShutter NZ`,
+        text: `Hi ${o.customer.name},\n\nYour order ${o.id} is now: ${st.label}.\n${st.text}\n${note ? `\nA note from us:\n${note}\n` : ''}${track ? `\n${track}\n` : ''}\nSee your order at any time: ${link}\n(sign in with ${o.customer.email})\n\nQuestions? Just reply to this email, or write to ${CONTACT_EMAIL}.\n\nShutter NZ`,
         html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#222;max-width:560px"><p>Hi ${h(o.customer.name)},</p>
 <p>Your order <b>${h(o.id)}</b> is now:</p><p style="font-size:20px;margin:8px 0"><b>${h(st.label)}</b></p><p>${h(st.text)}</p>
 ${note ? `<p style="background:#f6f3ec;padding:10px 12px;border-radius:6px"><b>A note from us</b><br>${h(note).replace(/\n/g, '<br>')}</p>` : ''}
 ${track ? `<p>${h(tracking[0] || 'Tracking')}${tracking[1] ? ' ' + h(tracking[1]) : ''}${url ? ` · <a href="${h(url)}">Track your delivery</a>` : ''}</p>` : ''}
-<p><a href="${h(link)}">See your order</a> (sign in with ${h(o.customer.email)})</p><p>Shutter NZ</p></div>` });
+<p><a href="${h(link)}">See your order</a> (sign in with ${h(o.customer.email)})</p><p style="color:#666;font-size:14px">Questions? Just reply to this email, or write to <a href="mailto:${h(CONTACT_EMAIL)}">${h(CONTACT_EMAIL)}</a>.</p><p>Shutter NZ</p></div>` });
       done = 'mailed';
     } catch (e) { console.error('progress mail', e.message); done = 'mailfail'; }
   }

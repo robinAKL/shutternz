@@ -33,7 +33,7 @@ def page(slug, lang, title, desc, h1, crumbs, body, faq=None, extra_ld=None, alt
     nav = nav or ('<a href="/plantation-shutters-auckland">Auckland</a><a href="/plantation-shutters-cost-nz">Prices</a>'
                   '<a href="/how-to-measure-for-shutters">Measuring</a><a href="/shutters-faq">FAQ</a>'
                   '<a class="g-btn" href="/design.html">Design your shutters</a>')
-    foot = foot or ('<span>© 2026 Shutter NZ · 24B Parkway Drive, Rosedale, Auckland 0632 · Delivery in Auckland or free pick-up</span><nav>'
+    foot = foot or ('<span>© 2026 Shutter NZ · 24B Parkway Drive, Rosedale, Auckland 0632 · Delivery in Auckland or free pick-up · <a href="mailto:hello@shutternz.com">hello@shutternz.com</a></span><nav>'
                     '<a href="/">Home</a><a href="/plantation-shutters-auckland">Plantation shutters Auckland</a>'
                     '<a href="/plantation-shutters-cost-nz">Shutter prices NZ</a><a href="/how-to-measure-for-shutters">How to measure</a>'
                     '<a href="/shutters-faq">FAQ</a><a href="/install.html">Installation guide</a><a href="/zh" lang="zh-Hans">中文</a></nav>')
@@ -303,4 +303,4 @@ page('zh', 'zh-Hans',
  faq=zh_faq,
  alt=[('en-NZ', f'{SITE}/plantation-shutters-auckland'), ('zh-Hans', f'{SITE}/zh'), ('x-default', f'{SITE}/plantation-shutters-auckland')],
  nav='<a href="/plantation-shutters-auckland" lang="en">English</a><a class="g-btn" href="/design.html">开始设计</a>',
- foot='<span>© 2026 Shutter NZ · 奥克兰百叶窗定制 · 24B Parkway Drive, Rosedale, Auckland 0632</span><nav><a href="/">首页</a><a href="/plantation-shutters-auckland" lang="en">Plantation shutters Auckland</a><a href="/plantation-shutters-cost-nz" lang="en">Prices</a><a href="/install.html">安装指南</a></nav>')
+ foot='<span>© 2026 Shutter NZ · 奥克兰百叶窗定制 · 24B Parkway Drive, Rosedale, Auckland 0632 · <a href="mailto:hello@shutternz.com">hello@shutternz.com</a></span><nav><a href="/">首页</a><a href="/plantation-shutters-auckland" lang="en">Plantation shutters Auckland</a><a href="/plantation-shutters-cost-nz" lang="en">Prices</a><a href="/install.html">安装指南</a></nav>')

@@ -205,6 +205,8 @@ try {
     const page = await (await get(`/admin/orders/${sid}`, {}, A)).text(); assert.match(page, /Ready for pick-up/); assert.match(page, /Pick-up/);
     const { timelineHtml } = await import('../stages.js');
     assert.match(timelineHtml({ stage: 'shipped', log: [{ stage: 'paid', at: new Date().toISOString() }], note: '', tracking: null }, String, true), /Ready to pick up/); }
+  // order emails tell the customer where to write
+  assert.match(mails.find(m => /Ready to pick up/.test(m.subject)).text, /hello@shutternz\.com/);
   // sign out
   await post('/api/auth/logout', {}, cust.j); assert.deepEqual(await (await get('/api/me', {}, cust.j)).json(), { email: null });
   // private files stay private
