@@ -171,7 +171,7 @@ app.get('/api/order', async (req, res) => {
   try { o = fromSession(await stripe.checkout.sessions.retrieve(sid)); } catch (e) { console.error('order lookup', e.message); }
   if (!o || o.id !== id) return res.status(404).json({ error: 'Order not found.' });
   res.json({
-    id: o.id, status: o.status, email: o.customer.email, region: o.delivery.region,
+    id: o.id, test: o.test, status: o.status, email: o.customer.email, region: o.delivery.region,
     installation_requested: o.installation_requested, total: o.totals.total,
     windows: o.windows.map(w => ({ name: w.window_name, width_mm: w.charged?.width_mm ?? w.width_mm, height_mm: w.charged?.height_mm ?? w.height_mm, review: w.needs_review.length > 0 })),
   });

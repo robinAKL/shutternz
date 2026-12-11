@@ -127,7 +127,7 @@ try {
   const tid = created.metadata.order_id, tsid = [...sessions.keys()].pop();
   Object.assign(sessions.get(tsid), { payment_status: 'paid', status: 'complete' });
   const tpaid = await (await get(`/api/order?id=${tid}&session_id=${tsid}`)).json();
-  assert.equal(tpaid.status, 'paid'); assert.equal(tpaid.total, 1); assert.deepEqual(tpaid.windows, []);
+  assert.equal(tpaid.status, 'paid'); assert.equal(tpaid.test, true); assert.equal(tpaid.total, 1); assert.deepEqual(tpaid.windows, []);
   assert.match(await (await get('/admin', {}, A)).text(), /TEST/);
 
   // my orders: only the signed-in email's paid orders, never test payments

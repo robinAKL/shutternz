@@ -24,6 +24,11 @@ async function check(tries = 0) {
       <p class="lede">We have your order, but the payment has not gone through. If you were charged, you will get a receipt by email. Otherwise you can <a href="design.html">go back to your cart</a> and try again.</p>`;
     return;
   }
+  if (o.test) {   // the $1 check from /admin: keep the cart, skip the next steps
+    out.innerHTML = `<p class="kicker">Test ${esc(o.id)}</p><h1 class="h">Test payment <em>received.</em></h1>
+      <p class="lede">Stripe confirmed ${money(o.total)}. You can see it in <a href="/admin">the order list</a> and in your Stripe dashboard under Payments. Refund it there when you are done.</p>`;
+    return;
+  }
   try { localStorage.removeItem('snz.cart'); localStorage.removeItem('snz.draft'); } catch { /* private mode */ }
   const review = o.windows.some(w => w.review);
   out.innerHTML = `<p class="kicker">Order ${esc(o.id)}</p><h1 class="h">Thank you. <em>Your order is in.</em></h1>
