@@ -162,8 +162,8 @@ try {
   assert.equal(prog.log.length, 3); assert.equal(prog.tracking.url, 'https://track.example/MF123');
   assert.equal((await (await get(`/api/order?id=${j.id}&session_id=cs_test_1`)).json()).progress.stage, 'shipped');
   const detail = await (await get('/admin/orders/cs_test_1', {}, A)).text();
-  assert.match(detail, /On its way/); assert.match(detail, /Lounge/);
-  assert.match(await (await get('/admin', {}, A)).text(), /On its way/);
+  assert.match(detail, /Shipped/); assert.match(detail, /customer sees “On its way”/); assert.match(detail, /Lounge/);
+  assert.match(await (await get('/admin?view=all', {}, A)).text(), /pill--shipped">Shipped/);
   // the timeline the customer sees
   const { timelineHtml } = await import('../stages.js');
   const tl = timelineHtml(prog, x => String(x));
