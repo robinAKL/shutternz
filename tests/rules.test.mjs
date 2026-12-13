@@ -153,7 +153,8 @@ console.log('gst: consistent');
 { const m = toOrderLine(win()).measured; assert.deepEqual(Object.keys(m).filter(k => /diag|depth|handle/.test(k)), []);
   assert.ok(m.widths_mm && m.heights_mm); }
 // no middle width and no diagonals needed any more
-{ const d = derive(win({ widths: [1620, '', 1621], diags: ['', ''] }));
+{ const d = derive(win({ widths: [1620, '', 1621], heights: [1800, '', 1801], diags: ['', ''] }));
   assert.equal(d.measured, true); assert.ok(!d.issues.some(i => /diagonal|three widths/i.test(i.msg)), JSON.stringify(d.issues));
-  assert.match(derive(win({ widths: [1620, '', ''] })).issues.map(i => i.msg).join(' '), /width at the top and at the bottom/); }
+  assert.match(derive(win({ widths: [1620, '', ''] })).issues.map(i => i.msg).join(' '), /width at the top and at the bottom/);
+  assert.match(derive(win({ heights: ['', '', 1800] })).issues.map(i => i.msg).join(' '), /height on the left and on the right/); }
 console.log('freight + clean: ok');

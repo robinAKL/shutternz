@@ -206,9 +206,10 @@ export function derive(c) {
   const issues = [];
   const add = (step, level, msg) => issues.push({ step, level, msg });
   const R = RULES;
-  // Widths at the top and bottom (a middle width from older carts still counts); diagonals are no
+  // Widths at the top and bottom, heights at the left and right (a middle one from older carts
+  // still counts); diagonals are no
   // longer asked for, but older carts that have them still get the square check.
-  const W = c.widths.map(num).filter((v, i) => i !== 1 || v), H = c.heights.map(num), D = c.diags.map(num), depth = num(c.depth);
+  const W = c.widths.map(num).filter((v, i) => i !== 1 || v), H = c.heights.map(num).filter((v, i) => i !== 1 || v), D = c.diags.map(num), depth = num(c.depth);
   const series = SERIES.find(s => s.id === c.series) || SERIES[1];
   const colour = series.colours.includes(c.colour) ? c.colour : series.colours[0];
   const stained = STAINED.has(colour);
@@ -220,7 +221,7 @@ export function derive(c) {
 
   const measured = W.every(Boolean) && H.every(Boolean);
   if (!W.every(Boolean)) add(1, 'todo', 'Enter the width at the top and at the bottom.');
-  if (!H.every(Boolean)) add(1, 'todo', 'Enter all three heights.');
+  if (!H.every(Boolean)) add(1, 'todo', 'Enter the height on the left and on the right.');
   if (!depth) add(1, 'todo', 'Enter the recess depth.');
 
   const spread = a => a.every(Boolean) ? Math.max(...a) - Math.min(...a) : null;

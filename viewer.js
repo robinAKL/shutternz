@@ -104,7 +104,6 @@ export function createViewer(canvas, labelEl) {
       'widths.0': [[-ow / 2, oh / 2 - e, z], [ow / 2, oh / 2 - e, z]],
       'widths.2': [[-ow / 2, -oh / 2 + e, z], [ow / 2, -oh / 2 + e, z]],
       'heights.0': [[-ow / 2 + e, -oh / 2, z], [-ow / 2 + e, oh / 2, z]],
-      'heights.1': [[0, -oh / 2, z], [0, oh / 2, z]],
       'heights.2': [[ow / 2 - e, -oh / 2, z], [ow / 2 - e, oh / 2, z]],
       'depth': [[ow / 2 - 0.006, 0, 0], [ow / 2 - 0.006, 0, -dep]],
       'handleMm': [[ow > 0.9 ? 0.03 : ow / 2 - 0.06, -oh * 0.12, -dep], [ow > 0.9 ? 0.03 : ow / 2 - 0.06, -oh * 0.12, -dep + mm(m.handleMm || 40)]],
