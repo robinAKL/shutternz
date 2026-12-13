@@ -149,4 +149,7 @@ console.log('gst: consistent');
   // panels are as wide as their own section allows
   const b = ok.panelBoxes; assert.ok(b[2].w > b[0].w); assert.equal(b.length, 4);
   assert.deepEqual(cleanWindow({ posts: ['12a3', 5] }).posts, ['123', '5']); }
+// the order carries width and height only: diagonals, depth and handles are checks on the site
+{ const m = toOrderLine(win()).measured; assert.deepEqual(Object.keys(m).filter(k => /diag|depth|handle/.test(k)), []);
+  assert.ok(m.widths_mm && m.heights_mm); }
 console.log('freight + clean: ok');

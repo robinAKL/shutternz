@@ -335,7 +335,7 @@ app.get('/admin/orders/:sid', requireAdmin, async (req, res) => {
   const win = w => `<div class="ad-win"><h3>${h(w.window_name)}<span>${h(w.charged?.width_mm ?? w.width_mm)} × ${h(w.charged?.height_mm ?? w.height_mm)} mm</span></h3>
   <div class="ad-chips"><span><b>${h(w.product)}</b></span><span>${h(w.panel_count)} panel${w.panel_count === 1 ? '' : 's'}</span>${Object.entries(w.options)
     .filter(([k, v]) => v && v !== 'no' && k !== 'opening_style').map(([k, v]) => `<span>${h(OPTION_LABELS[k] || k)}: <b>${h(v === 'yes' ? 'Yes' : v)}</b></span>`).join('')}</div>
-  <div class="ad-measured">Measured · W ${h(w.measured.widths_mm.join(' / '))} · H ${h(w.measured.heights_mm.join(' / '))} · Diag ${h(w.measured.diagonals_mm.join(' / '))}${w.measured.recess_depth_mm ? ` · Depth ${h(w.measured.recess_depth_mm)}` : ''}${w.measured.wet_room ? ' · Wet room' : ''}</div>
+  <div class="ad-measured">Measured · W ${h(w.measured.widths_mm.join(' / '))} · H ${h(w.measured.heights_mm.join(' / '))}${w.measured.wet_room ? ' · Wet room' : ''}</div>
   ${w.needs_review.map(r => `<div class="ad-review">⚠ ${h(r)}</div>`).join('')}
   ${w.charged ? `<div class="ad-review">Charged for ${h(w.charged.width_mm)} × ${h(w.charged.height_mm)} mm at ${money(w.charged.ex_gst)} ex GST. Today's rules give ${h(w.width_mm)} × ${h(w.height_mm)} mm.</div>` : ''}</div>`;
   res.set('Cache-Control', 'no-store').send(adminPage(req, o.id, `

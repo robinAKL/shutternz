@@ -410,9 +410,10 @@ export function toOrderLine(c) {
       hidden_tilt_rod: d.rod.addon ? 'yes' : 'no',
     },
     // width_mm / height_mm are the finished size: our deduction is already applied.
+    // Only width and height make the order. Diagonals, recess depth and handles are checks on the
+    // window (square? room for the louvres?) done on the site, so they stay out of the order.
     measured: {
-      widths_mm: d.W, heights_mm: d.H, diagonals_mm: d.D, recess_depth_mm: d.depth,
-      handle_protrusion_mm: d.handleMm, wet_room: c.wet,
+      widths_mm: d.W, heights_mm: d.H, wet_room: c.wet,
       opening_mm: d.opening, deduction_mm: d.fit === 'inside' ? RULES.deduction : null,
       overlap_per_side_mm: d.fit === 'outside' ? d.overlap : null,
     },

@@ -205,3 +205,6 @@ body.page { overflow: auto; }
 /* ---------- T-post positions ---------- */
 .mm--row { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 8px; }
 .mm input::placeholder { color: #b9b4ab; }
+
+/* ---------- measurements that only check the window ---------- */
+.chk { margin-left: 6px; font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; vertical-align: 2px; }

@@ -93,9 +93,9 @@ const stepViews = [
       <div class="mmrow">${mmInput('widths.0', 'Top', cfg.widths[0])}${mmInput('widths.1', 'Middle', cfg.widths[1])}${mmInput('widths.2', 'Bottom', cfg.widths[2])}</div></div>
     <div class="q"><p class="q__t">Height, in three places</p><p class="q__s">From the sill up to the top of the recess.</p>
       <div class="mmrow">${mmInput('heights.0', 'Left', cfg.heights[0])}${mmInput('heights.1', 'Centre', cfg.heights[1])}${mmInput('heights.2', 'Right', cfg.heights[2])}</div></div>
-    <div class="q"><p class="q__t">Both diagonals</p><p class="q__s">Corner to corner. This tells us if the opening is square.</p>
+    <div class="q"><p class="q__t">Both diagonals <small class="chk">Check only</small></p><p class="q__s">Corner to corner. This checks the opening is square, so we can suggest the right frame. Your shutters are made from the width and height only.</p>
       <div class="mmrow mmrow--2">${mmInput('diags.0', 'Top-left to bottom-right', cfg.diags[0])}${mmInput('diags.1', 'Top-right to bottom-left', cfg.diags[1])}</div></div>
-    <div class="q"><p class="q__t">Recess depth</p><p class="q__s">From the face of the wall back to the window frame.</p>
+    <div class="q"><p class="q__t">Recess depth <small class="chk">Check only</small></p><p class="q__s">From the face of the wall back to the window frame. This checks the louvres have room to turn inside the recess. It is not part of the shutter size.</p>
       <div class="mm--one">${mmInput('depth', 'Depth', cfg.depth)}</div></div>
     ${d.measured ? `<div class="result"><b>${Math.min(...d.W)} × ${Math.min(...d.H)} mm</b><span>The tightest points of your opening. ${d.diagDiff !== null && d.diagDiff <= RULES.diagonal ? 'It is square.' : ''}</span></div>` : ''}
     ${notes(d, 1)}`,
