@@ -130,9 +130,23 @@ console.log('gst: consistent');
   assert.deepEqual(withSwing(lltr, 'RL').foldTo, [1, null, null]);
   // posts 25.5 mm, 2.6 mm gaps, frame codes on the order
   const d = derive(w(1600, { panels: 3, layout: 'LTLTR' }));
-  assert.equal(d.panelW, Math.floor((d.finished.w - 76 - 2 * 25.5 - 6 * 2.6) / 3));
+  { const sum = d.panelBoxes.reduce((t, b) => t + b.w, 0); assert.ok(Math.abs(sum - (d.finished.w - 76 - 2 * 25.5 - 6 * 2.6)) < 0.5); }
   assert.equal(RULES.tpostW, 25.5);
   assert.equal(toOrderLine(win({ fit: 'inside', frame: 'Z' })).options.frame, 'BZ20-60 (Z frame)');
   assert.equal(toOrderLine(win({ fit: 'inside', frame: 'L' })).options.frame, 'BL38-16 (L frame)');
-  assert.match(toOrderLine(w(2000, { panels: 4, layout: 'LL-RR' })).options.bifold, /confirm the factory code/); }
+  assert.equal(toOrderLine(w(2000, { panels: 4, layout: 'LL-RR' })).options.bifold, 'yes'); }
+// T-posts go where the customer marks them; each section is checked on its own
+{ const { derive } = await import('../rules.js');
+  const w = o => win({ widths: [2400, 2400, 2400], diags: [], fit: 'inside', panels: 4, layout: 'L-DRTL-DR', ...o });
+  const msgs = d => d.issues.filter(i => i.step === 4).map(i => i.level + ' ' + i.msg).join(' | ');
+  assert.match(msgs(derive(w())), /todo Mark where the T-post goes/);
+  const ok = derive(w({ posts: ['1150'] }));                       // VERA's example: 1150 / 1250, two panels each
+  assert.equal(msgs(ok), ''); assert.equal(ok.tposts[0], 1148.5); assert.deepEqual(ok.sections.map(s => s.check), [574, 624]);
+  assert.match(toOrderLine(w({ posts: ['1150'] })).options.vt_post, /^1148.5 mm from left to centre$/);
+  // as a bi-fold the 1250 side (625 a panel) is too wide, the 1150 side (575) is fine
+  assert.match(msgs(derive(w({ posts: ['1150'], layout: 'LLTRR' }))), /Section 2 \(1249 mm, 2 panels\) gives folding panels 624 mm/);
+  assert.match(msgs(derive(w({ posts: ['300'] }))), /Section 1 .* 149 mm wide/);
+  // panels are as wide as their own section allows
+  const b = ok.panelBoxes; assert.ok(b[2].w > b[0].w); assert.equal(b.length, 4);
+  assert.deepEqual(cleanWindow({ posts: ['12a3', 5] }).posts, ['123', '5']); }
 console.log('freight + clean: ok');

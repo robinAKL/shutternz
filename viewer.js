@@ -154,10 +154,9 @@ export function createViewer(canvas, labelEl) {
       }
     }
     const n = m.hinges.length, iw = fw - 2 * FW, ih = fh - 2 * FW;
-    // 2.6 mm beside every panel edge (VERA); a T-post is 25.5 mm.
-    const pw = (iw - m.tAfter.length * TP - (n + m.tAfter.length + 1) * GAP) / n, pv = pw;
-    const SW = Math.min(0.0508, pv * 0.2);
-    const bw = mm(m.louvre), len = pv - 2 * SW - 0.002;
+    // Panels and T-posts where the rules put them (posts as the customer marked them; 2.6 mm gaps).
+    const boxes = m.panelBoxes || Array.from({ length: n }, (_, i) => ({ x: m.fw * 0.03 + i * m.fw * 0.94 / n, w: m.fw * 0.94 / n }));
+    const bw = mm(m.louvre);
     const mids = m.midrails.map(y => mm(y) - fh / 2).sort((a, b) => a - b);
     // Sections between fixed edges (panel ends, mid rails); top and bottom rails take up what the louvres leave.
     const edges = [-ih / 2, ...mids.flatMap(y => [y - MH / 2, y + MH / 2]), ih / 2];
@@ -176,9 +175,10 @@ export function createViewer(canvas, labelEl) {
       const lo = a + (railStart ? L.rail / 1000 : 0), hi = b - (railEnd ? L.rail / 1000 : 0);
       sections.push({ a, b, lo, hi, centres: L.centres.map(c => a + c / 1000), rail: L.rail / 1000, railStart, railEnd });
     }
-    let x = -iw / 2 + GAP;
     m.hinges.forEach((hinge, i) => {
       const dir = hinge === 'L' ? 1 : -1;
+      const x = -fw / 2 + mm(boxes[i].x), pw = mm(boxes[i].w), pv = pw;
+      const SW = Math.min(0.0508, pv * 0.2), len = pv - 2 * SW - 0.002;
       const pivot = new THREE.Group(); pivot.position.set(hinge === 'L' ? x : x + pw, 0, 0); shutter.add(pivot);
       const cx = dir * pw / 2;
       for (const s of [-1, 1]) {
@@ -209,9 +209,8 @@ export function createViewer(canvas, labelEl) {
         }
       }
       pivots.push({ pivot, dir, fold: false });
-      x += pw + GAP;
-      if (m.tAfter.includes(i)) { box(shutter, M.shutter, TP, ih, SD, x + TP / 2, 0, 0); x += TP + GAP; }
     });
+    for (const t of m.tposts || []) box(shutter, M.shutter, TP, ih, SD, -fw / 2 + mm(t), 0, 0);
     // Bi-folds: a folding panel hangs from the panel beside it, so it moves with it.
     (m.foldTo || []).forEach((j, i) => {
       if (j === null || j === undefined || !pivots[j]) return;

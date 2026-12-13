@@ -66,6 +66,10 @@ try {
   { const pu = buildOrder({ ...good, install: true, delivery: { method: 'pickup' } }).order;
     assert.equal(pu.delivery.method, 'pickup'); assert.match(pu.delivery.address, /Rosedale/); assert.equal(pu.totals.freight_ex_gst, 0);
     assert.equal(pu.installation_requested, false); assert.equal(pu.totals.total, Math.round(1076.7 * 1.15 * 100) / 100); }
+  // T-post positions survive the trip through Stripe metadata
+  { const { packWindow, unpackWindow } = await import('../server.js');
+    const w = { ...good.windows[0], widths: ['2400', '2400', '2400'], diags: ['', ''], fit: 'inside', panels: 4, layout: 'L-DRTL-DR', posts: ['1150'] };
+    assert.match(unpackWindow(packWindow(w)).options.vt_post, /^1148.5 mm/); }
   // a window survives the trip through Stripe metadata, and fits in 500 characters
   for (const w of [win(), win({ fit: 'outside', series: 'prime', colour: 'Golden Oak 61', heights: ['2300', '2300', '2301'], name: 'x'.repeat(40) })]) {
     const p = packWindow({ ...w, colour: w.colour }); assert.ok(p.length <= 500, `${p.length} chars`);

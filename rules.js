@@ -124,7 +124,7 @@ export const blankWindow = () => ({
   widths: ['', '', ''], heights: ['', '', ''], diags: ['', ''], depth: '',
   fit: null, overlap: RULES.outside.overlap,
   series: 'classic', louvre: 89, colour: 'White 01',
-  panels: null, layout: null, swing: null, midrailOpt: false, midrailPos: null, frame: null,
+  panels: null, layout: null, swing: null, posts: [], midrailOpt: false, midrailPos: null, frame: null,
   rod: 'Front Centre', hinge: 'standard',
 });
 
@@ -274,12 +274,39 @@ export function derive(c) {
   const layouts = layoutsFor(panels, checkW);
   const layoutBase = layouts.find(l => l.code === c.layout) || layouts[0];
   const layout = withSwing(layoutBase, c.swing);
-  // Actual panel width: inside the frame, less T-posts and a 2.6 mm gap beside every panel edge.
-  const gaps = panels + layout.groups.length;
-  const panelW = Math.floor((inner - layout.tAfter.length * R.tpostW - gaps * R.gap) / panels);
-
-  const tposts = []; // centre of each T-post, mm from the left edge of the shutter
-  { let x = R.frameW + R.gap; layout.hinges.forEach((_, i) => { x += panelW + R.gap; if (layout.tAfter.includes(i)) { tposts.push(Math.round((x + R.tpostW / 2) * 10) / 10); x += R.tpostW + R.gap; } }); }
+  // T-posts go where the window needs them (usually in line with its mullions), so the customer
+  // marks each one: mm from the opening's left edge to the post's centre. Until then we preview
+  // them evenly spaced. Each section between posts is checked on its own (VERA): its width ÷ its
+  // panels must be 200–900 mm, and under 600 mm for a bi-fold.
+  const nPosts = layout.tAfter.length;
+  const toShutter = fit === 'outside' ? overlap : -R.deduction.w / 2;   // opening's left edge → shutter's
+  const marked = Array.from({ length: nPosts }, (_, k) => num((c.posts || [])[k]));
+  const postsMarked = marked.every(v => v > 0);
+  const groupN = layout.groups.map(g => g === 'LLRR' ? 4 : g.length);
+  let cum = 0;
+  const evenly = groupN.slice(0, -1).map(n => (cum += n, Math.round(fw * cum / panels * 10) / 10));
+  const tposts = postsMarked ? marked.map(v => v + toShutter) : evenly;   // centres, mm from the shutter's left edge
+  if (nPosts && !postsMarked) add(4, 'todo', nPosts === 1 ? 'Mark where the T-post goes.' : 'Mark where each T-post goes.');
+  const bounds = [0, ...tposts, fw], sections = [];
+  layout.groups.forEach((g, k) => {
+    const n = groupN[k], width = bounds[k + 1] - bounds[k], check = width / n;
+    sections.push({ group: g, panels: n, width: Math.round(width * 10) / 10, check: Math.round(check) });
+    if (!postsMarked) return;
+    const where = nPosts ? `Section ${k + 1} (${Math.round(width)} mm, ${n} panel${n > 1 ? 's' : ''})` : '';
+    if (width <= 0) add(4, 'error', 'The T-posts must go from left to right, inside the window.');
+    else if (check < R.panel.minW || check > R.panel.maxW)
+      add(4, 'error', `${where} gives panels ${Math.round(check)} mm wide. Panels must be ${R.panel.minW}–${R.panel.maxW} mm: move the post or change the panels.`);
+    else if (/LL|RR/.test(g) && check >= R.bifold.maxW)
+      add(4, 'error', `${where} gives folding panels ${Math.round(check)} mm wide. Folding panels must be under ${R.bifold.maxW} mm: move the post or choose another layout.`);
+  });
+  // Each panel as built: inside the frame or post, less a 2.6 mm gap beside every panel edge.
+  const panelBoxes = [];
+  layout.groups.forEach((g, k) => {
+    const left = k === 0 ? R.frameW : bounds[k] + R.tpostW / 2, right = k === nPosts ? fw - R.frameW : bounds[k + 1] - R.tpostW / 2;
+    const n = groupN[k], w = (right - left - (n + 1) * R.gap) / n;
+    for (let j = 0; j < n; j++) panelBoxes.push({ x: Math.round((left + R.gap + j * (w + R.gap)) * 10) / 10, w: Math.round(w * 10) / 10 });
+  });
+  const panelW = Math.floor(Math.min(...panelBoxes.map(b => b.w)));
 
   const M = R.midrail;
   const midrailRequired = fh > M.twoAbove ? 2 : fh > M.requiredAbove ? 1 : 0;
@@ -304,7 +331,7 @@ export function derive(c) {
     issues, measured, W, H, D, depth, varW, varH, diagDiff, handleMm: handleMm || 0, clearDepth, need,
     fit, recFit, insideOk, fitsInside, overlap, opening, finished, preview: { w: fw, h: fh },
     series, colour, hex: COLOURS[colour], stained, louvre,
-    frame, recFrame, minPanels, maxPanels, panels, checkW, layouts, layoutBase, layout, panelW, tposts,
+    frame, recFrame, minPanels, maxPanels, panels, checkW, layouts, layoutBase, layout, panelW, panelBoxes, tposts, postsMarked, sections, toShutter,
     midrailRequired, midrailAllowed, midrailCount, midrails, midRange,
     rod, hinge, extras, perSqm, trueArea, area, exGst, gst: gstOn(exGst), incGst: exGst + gstOn(exGst),
     needsReview: issues.some(i => i.level === 'review'),
@@ -349,6 +376,7 @@ export function cleanWindow(raw) {
     series: str(r.series, 20) || b.series, louvre: +r.louvre || b.louvre, colour: str(r.colour, 40) || b.colour,
     panels: Number.isInteger(r.panels) ? r.panels : null, layout: r.layout ? str(r.layout, 40) : null,
     swing: typeof r.swing === 'string' && /^[LR]{1,6}$/.test(r.swing) ? r.swing : null,
+    posts: Array.isArray(r.posts) ? r.posts.slice(0, 5).map(v => str(v, 6).replace(/[^\d]/g, '')) : [],
     midrailOpt: r.midrailOpt === true, midrailPos: Number.isFinite(+r.midrailPos) && r.midrailPos !== null ? +r.midrailPos : null,
     frame: r.frame === 'L' || r.frame === 'Z' ? r.frame : null, rod: str(r.rod, 40) || b.rod, hinge: str(r.hinge, 20) || b.hinge,
   };
@@ -369,8 +397,8 @@ export function toOrderLine(c) {
       fitting: d.fit === 'inside' ? 'In Fit' : 'Out Fit',
       layout_code: d.layout.code,
       layout: d.layout.label,
-      bifold: d.layout.bifold ? 'yes: confirm the factory code on the drawing' : 'no',
-      vt_post: d.tposts.length ? d.tposts.map(x => `${x} mm from left to centre`).join('; ') : '',
+      bifold: d.layout.bifold ? 'yes' : 'no',
+      vt_post: d.tposts.length ? d.tposts.map(x => `${Math.round(x * 10) / 10} mm from left to centre`).join('; ') : '',
       midrail: d.midrails.length ? d.midrails.map(y => `${y} mm from bottom to centre`).join('; ') : '',
       frame: d.fit === 'inside' ? `${RULES.frames[d.frame]} (${d.frame} frame)` : 'L frame, outside fit',
       louver_size: d.louvre + 'mm',

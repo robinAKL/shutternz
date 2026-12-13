@@ -161,7 +161,17 @@ const stepViews = [
           return `<div class="swing">${units.length > 1 || d.panels > 1 ? `<span>${name(u)}</span>` : ''}<div class="seg">${opt('swing', flip(j, 'L'), two ? 'Fold to the left' : 'Hinged left', u.g[0] === 'L')}${opt('swing', flip(j, 'R'), two ? 'Fold to the right' : 'Hinged right', u.g[0] === 'R')}</div></div>`;
         }).join('')}</div>`;
     };
-    const dia = l => `<div class="dia" aria-hidden="true">${l.hinges.map((h, i) => `<u class="${h}${l.foldTo?.[i] != null ? ' f' : ''}"></u>${l.tAfter.includes(i) ? '<s></s>' : ''}`).join('')}</div>`;
+    const postsQ = d => {
+      // T-posts go where the window needs them, usually in line with its mullions: the customer marks each one.
+      const n = d.layout.tAfter.length;
+      if (!n) return '';
+      const from = d.fit === 'outside' ? 'the left edge of the window opening' : 'the left side of the recess';
+      return `<div class="q"><p class="q__t">${n === 1 ? 'Where does the T-post go?' : 'Where do the T-posts go?'}</p>
+        <p class="q__s">A T-post is a fixed upright between panels. Put it in line with the window's own upright bar (mullion), so it hides it. Measure from ${from} to the centre of that bar.</p>
+        <div class="mm--row">${Array.from({ length: n }, (_, k) => `<label class="mm"><span>${n > 1 ? `T-post ${k + 1}` : 'T-post'}</span><input type="text" inputmode="numeric" autocomplete="off" data-f="posts.${k}" value="${esc((cfg.posts || [])[k] ?? '')}" placeholder="${Math.round(d.tposts[k] - d.toShutter)}" /></label>`).join('')}</div>
+        ${d.postsMarked ? `<p class="fine">${d.sections.map((x, k) => `Section ${k + 1}: ${Math.round(x.width)} mm, ${x.panels} panel${x.panels > 1 ? 's' : ''} about ${x.check} mm each`).join(' · ')}</p>` : `<p class="fine">The grey number is the evenly spaced position, for reference only.</p>`}</div>`;
+    };
+    const dia = (l, boxes = null) => `<div class="dia" aria-hidden="true">${l.hinges.map((h, i) => `<u class="${h}${l.foldTo?.[i] != null ? ' f' : ''}"${boxes ? ` style="flex:${boxes[i].w}"` : ''}></u>${l.tAfter.includes(i) ? '<s></s>' : ''}`).join('')}</div>`;
     const slider = `<input class="range" type="range" data-f="midrailPos" min="${d.midRange[0]}" max="${d.midRange[1]}" step="5" value="${d.midrails[0] || 0}" aria-label="Mid rail height" />
       <p class="fine">${d.midrails[0]} mm from the bottom. Line it up with a bar or handle on your window.</p>`;
     const mid = d.midrailRequired === 2
@@ -178,8 +188,9 @@ const stepViews = [
       <div class="seg">${counts.map(n => opt('panels', n, n, n === d.panels, { small: n === d.minPanels ? 'fewest' : '' })).join('')}</div></div>
     <div class="q"><p class="q__t">Opening layout</p><p class="q__s">The orange edge is the hinge side. A dashed edge folds with the panel beside it. A dark bar is a fixed post.${d.checkW >= RULES.bifold.maxW ? ` Folding panels need panels under ${RULES.bifold.maxW} mm: add a panel to see them.` : ''}</p>
       <div class="cards cards--2">${d.layouts.slice(0, 8).map((l, i) =>
-        `<button type="button" class="card${l.code === d.layoutBase.code ? ' is-on' : ''}" data-k="layout" data-v="${attr(l.code)}">${dia(l.code === d.layoutBase.code ? d.layout : l)}<span>${(t => t[0].toUpperCase() + t.slice(1))(l.code === d.layoutBase.code ? d.layout.label : l.label)}${i === 0 && d.layouts.length > 1 ? ' · most popular' : ''}</span></button>`).join('')}</div></div>
+        `<button type="button" class="card${l.code === d.layoutBase.code ? ' is-on' : ''}" data-k="layout" data-v="${attr(l.code)}">${l.code === d.layoutBase.code ? dia(d.layout, d.panelBoxes) : dia(l)}<span>${(t => t[0].toUpperCase() + t.slice(1))(l.code === d.layoutBase.code ? d.layout.label : l.label)}${i === 0 && d.layouts.length > 1 ? ' · most popular' : ''}</span></button>`).join('')}</div></div>
     ${swingQ(d)}
+    ${postsQ(d)}
     <div class="q"><p class="q__t">Mid rail</p>${mid}</div>
     ${d.fit === 'inside' ? `<div class="q"><p class="q__t">Frame</p>
       <div class="cards cards--2">
@@ -331,7 +342,7 @@ function modelFor(d) {
   const filled = Object.keys(GUIDES).filter(k => { const [a, i] = k.split('.'); return i === undefined ? cfg[a] : cfg[a][i]; });
   return {
     ow, oh, depth: d.depth || 80, fw: fin.w, fh: fin.h, fit: d.fit, frame: d.frame,
-    hinges: d.layout.hinges, foldTo: d.layout.foldTo, tAfter: d.layout.tAfter, midrails: d.midrails, louvre: d.louvre,
+    hinges: d.layout.hinges, foldTo: d.layout.foldTo, tAfter: d.layout.tAfter, panelBoxes: d.panelBoxes, tposts: d.tposts, midrails: d.midrails, louvre: d.louvre,
     hex: d.hex, stained: d.stained, rod: d.rod.id, hinge: d.hinge.id,
     handleMm: cfg.handle ? (d.handleMm || 40) : 0, clash: d.fit === 'inside' && !d.insideOk && !!d.handleMm,
     filled, showGuides: step === 1, showShutter: step >= 2,
@@ -365,7 +376,7 @@ function togglePanels(on) {
 }
 
 /* ------------------------------- events ------------------------------- */
-const setPath = (path, val) => { const [a, i] = path.split('.'); if (i === undefined) cfg[a] = val; else cfg[a][i] = val; };
+const setPath = (path, val) => { const [a, i] = path.split('.'); if (i === undefined) cfg[a] = val; else { if (!Array.isArray(cfg[a])) cfg[a] = []; cfg[a][i] = val; } };
 const getPath = path => { const [a, i] = path.split('.'); return i === undefined ? cfg[a] : cfg[a][i]; };
 
 panel.addEventListener('input', e => {
@@ -405,7 +416,7 @@ document.addEventListener('click', async e => {
   }
   else if (act === 'new') { cfg = blankWindow(); editing = false; reached = 0; go('wizard', 0); }
   else if (act === 'edit') { cfg = structuredClone(cart[v]); editing = true; reached = STEPS.length - 1; go('wizard', STEPS.length - 1); }
-  else if (act === 'copy') { const c = structuredClone(cart[v]); cfg = { ...c, id: blankWindow().id, name: '', widths: ['', '', ''], heights: ['', '', ''], diags: ['', ''], depth: '' }; editing = false; reached = 0; go('wizard', 0); }
+  else if (act === 'copy') { const c = structuredClone(cart[v]); cfg = { ...c, id: blankWindow().id, name: '', widths: ['', '', ''], heights: ['', '', ''], diags: ['', ''], depth: '', posts: [] }; editing = false; reached = 0; go('wizard', 0); }
   else if (act === 'remove') { cart.splice(v, 1); render(); }
   else if (act === 'cart') go('cart', step);
   else if (act === 'checkout') { triedSubmit = false; go('checkout', step); }

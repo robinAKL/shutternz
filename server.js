@@ -38,11 +38,11 @@ const newId = () => 'SNZ-' + [...randomBytes(8)].map(b => '23456789ABCDEFGHJKLMN
 // One window in a compact form (Stripe allows 500 characters per value).
 // x is what we charged for: finished width, height and ex-GST price.
 const KEYS = { n: 'name', W: 'widths', H: 'heights', D: 'diags', d: 'depth', f: 'fit', o: 'overlap', s: 'series', l: 'louvre',
-  c: 'colour', p: 'panels', y: 'layout', sw: 'swing', mo: 'midrailOpt', mp: 'midrailPos', fr: 'frame', r: 'rod', h: 'hinge',
+  c: 'colour', p: 'panels', y: 'layout', sw: 'swing', ps: 'posts', mo: 'midrailOpt', mp: 'midrailPos', fr: 'frame', r: 'rod', h: 'hinge',
   wt: 'wet', hd: 'handle', hm: 'handleMm' };
 export function packWindow(w) {
   const d = derive(w), o = {};
-  for (const [k, f] of Object.entries(KEYS)) if (w[f] !== null && w[f] !== '' && w[f] !== false && w[f] !== undefined) o[k] = w[f];
+  for (const [k, f] of Object.entries(KEYS)) if (w[f] !== null && w[f] !== '' && w[f] !== false && w[f] !== undefined && !(Array.isArray(w[f]) && !w[f].some(Boolean))) o[k] = w[f];
   o.x = [d.finished.w, d.finished.h, d.exGst];
   return JSON.stringify(o);
 }
