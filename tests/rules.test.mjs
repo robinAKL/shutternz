@@ -155,9 +155,12 @@ console.log('gst: consistent');
 // no middle width and no diagonals needed any more
 { const d = derive(win({ widths: [1620, '', 1621], heights: [1800, '', 1801], diags: ['', ''] }));
   assert.equal(d.measured, true); assert.ok(!d.issues.some(i => /diagonal|three widths/i.test(i.msg)), JSON.stringify(d.issues));
-  assert.match(derive(win({ widths: [1620, '', ''] })).issues.map(i => i.msg).join(' '), /width at the top and at the bottom/);
-  assert.match(derive(win({ heights: ['', '', 1800] })).issues.map(i => i.msg).join(' '), /height on the left and on the right/); }
+  assert.equal(derive(win({ heights: ['', '', 1800] })).measured, true); }
 // recess depth and handle depth are no longer asked for
 { const d = derive(win({ depth: '', handle: true, handleMm: '' }));
   assert.ok(!d.issues.some(i => i.level === 'todo' && /depth|handle/i.test(i.msg)), JSON.stringify(d.issues)); }
+// one width and one height are enough
+{ const d = derive(win({ widths: ['1200', '', ''], heights: ['1400', '', ''], diags: ['', ''], fit: 'inside' }));
+  assert.equal(d.measured, true); assert.deepEqual(d.opening, { w: 1200, h: 1400 });
+  assert.match(derive(win({ widths: ['', '', ''] })).issues.map(i => i.msg).join(' '), /Enter the width\./); }
 console.log('freight + clean: ok');

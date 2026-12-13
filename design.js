@@ -16,8 +16,8 @@ const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k))
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 const GUIDES = {
-  'widths.0': 'Width · top', 'widths.2': 'Width · bottom',
-  'heights.0': 'Height · left', 'heights.2': 'Height · right',
+  'widths.0': 'Width · the smallest',
+  'heights.0': 'Height · the smallest',
   'depth': 'Recess depth', 'handleMm': 'Handle',
 };
 const HINTS = [
@@ -84,11 +84,11 @@ const stepViews = [
   d => `
     <p class="kicker">Step 2 of 7</p><h1 class="h">Measure <em>the opening.</em></h1>
     <p class="lede">Use a steel tape and write down exactly what you read, in millimetres. Don’t round and don’t take anything off. We do that for you.</p>
-    <div class="q"><p class="q__t">Width, at the top and bottom</p><p class="q__s">Inside the recess, wall to wall.</p>
-      <div class="mmrow mmrow--2">${mmInput('widths.0', 'Top', cfg.widths[0])}${mmInput('widths.2', 'Bottom', cfg.widths[2])}</div></div>
-    <div class="q"><p class="q__t">Height, on the left and right</p><p class="q__s">From the sill up to the top of the recess.</p>
-      <div class="mmrow mmrow--2">${mmInput('heights.0', 'Left', cfg.heights[0])}${mmInput('heights.2', 'Right', cfg.heights[2])}</div></div>
-    ${d.measured ? `<div class="result"><b>${Math.min(...d.W)} × ${Math.min(...d.H)} mm</b><span>The tightest points of your opening. </span></div>` : ''}
+    <div class="q"><p class="q__t">Width</p><p class="q__s">Inside the recess, wall to wall. Measure across the top, middle and bottom, and enter the smallest.</p>
+      <div class="mm--one">${mmInput('widths.0', 'Width', cfg.widths[0])}</div></div>
+    <div class="q"><p class="q__t">Height</p><p class="q__s">From the sill up to the top of the recess. Measure on the left, centre and right, and enter the smallest.</p>
+      <div class="mm--one">${mmInput('heights.0', 'Height', cfg.heights[0])}</div></div>
+    ${d.measured ? `<div class="result"><b>${Math.min(...d.W)} × ${Math.min(...d.H)} mm</b><span>Your opening.</span></div>` : ''}
     ${notes(d, 1)}`,
 
   d => {

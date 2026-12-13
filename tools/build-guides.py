@@ -105,7 +105,7 @@ auckland_faq = [
  ('Do you deliver outside Auckland?', '<p>Not online yet. Delivery to the rest of New Zealand is coming soon. You can collect your order free from our Rosedale warehouse (24B Parkway Drive, Rosedale, Auckland), or choose your region at checkout and send us an enquiry.</p>'),
  ('Can I pick up my shutters?', '<p>Yes. Choose pick-up at checkout and collect your order free from 24B Parkway Drive, Rosedale, Auckland 0632. We email you when it is ready.</p>'),
  ('How long do made-to-measure shutters take?', '<p>Every shutter is made to order. After we check your measurements, making usually takes 10 to 12 weeks, then we deliver to your door. We email you at every step, and you can follow your order in your account.</p>'),
- ('Can I measure my own windows?', '<p>Yes. Our online designer shows each measurement on a 3D model of your window: the width at the top and bottom, and the height on the left and right. We check every measurement before anything is made, and contact you if something needs confirming.</p>'),
+ ('Can I measure my own windows?', '<p>Yes. Our online designer shows each measurement on a 3D model of your window: the width and the height: measure each in a few places and use the smallest. We check every measurement before anything is made, and contact you if something needs confirming.</p>'),
  ('Which shutters are best for bathrooms in Auckland?', '<p>Choose PVC: our <b>Eco</b> or <b>Classic</b> ranges are moisture-proof and suit bathrooms, kitchens and laundries. Timber (pinewood or basswood) is best kept to dry rooms.</p>'),
 ]
 page('plantation-shutters-auckland', 'en-NZ',
@@ -194,8 +194,8 @@ page('plantation-shutters-cost-nz', 'en-NZ',
 # ---------------------------------------------------------------- measuring
 measure_steps = [
  ('Choose inside or outside fit', 'An <b>inside fit</b> sits within the window recess and needs enough depth for the louvres to turn. An <b>outside fit</b> covers the recess and overlaps the wall around it, usually by about 50 mm each side.'),
- ('Measure the width at the top and bottom', 'Measure across the top and the bottom of the opening, in millimetres, from one side of the recess to the other.'),
- ('Measure the height on the left and right', 'Measure down the left and the right side, from the top of the recess to the sill.'),
+ ('Measure the width', 'Measure across the top, middle and bottom of the opening, in millimetres, from one side of the recess to the other. Write down the smallest.'),
+ ('Measure the height', 'Measure down the left, centre and right, from the top of the recess to the sill. Write down the smallest.'),
 ]
 page('how-to-measure-for-shutters', 'en-NZ',
  'How to Measure for Plantation Shutters (Step by Step, NZ) | Shutter NZ',
@@ -203,7 +203,7 @@ page('how-to-measure-for-shutters', 'en-NZ',
  'How to measure for <em>plantation shutters</em>',
  [('Home', '/'), ('How to measure', '/how-to-measure-for-shutters')],
  f'''    <p class="g-lede">Measuring for shutters takes about ten minutes per window with a steel tape measure. Here is exactly what to measure.</p>
-    <div class="g-answer"><p><b>In short:</b> measure the window opening in millimetres: <b>the width at the top and bottom</b>, <b>the height on the left and right</b>. That is all we need to make your shutters. For an inside fit, the recess should be deep enough for the louvres to turn, clear of handles; if it is shallow, choose an outside fit. Use a steel tape, not a cloth one. Do not make any deductions yourself: we work out the finished size from your measurements and check every one before anything is made.</p></div>
+    <div class="g-answer"><p><b>In short:</b> measure the window opening in millimetres: <b>the width</b> and <b>the height</b>, each in a few places, and use the smallest of each. That is all we need to make your shutters. For an inside fit, the recess should be deep enough for the louvres to turn, clear of handles; if it is shallow, choose an outside fit. Use a steel tape, not a cloth one. Do not make any deductions yourself: we work out the finished size from your measurements and check every one before anything is made.</p></div>
     <div class="g-cta"><a class="g-btn" href="/design.html">Open the 3D measuring guide</a></div>
     <h2>What you need</h2>
     <ul><li>A steel tape measure in millimetres</li><li>A pen and paper, or your phone</li><li>A step ladder for tall windows</li></ul>

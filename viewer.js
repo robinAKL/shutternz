@@ -101,10 +101,8 @@ export function createViewer(canvas, labelEl) {
     clear(guides); guideMap = {};
     const ow = mm(m.ow), oh = mm(m.oh), dep = Math.max(0.03, mm(m.depth)), z = 0.004, e = 0.07;
     const defs = {
-      'widths.0': [[-ow / 2, oh / 2 - e, z], [ow / 2, oh / 2 - e, z]],
-      'widths.2': [[-ow / 2, -oh / 2 + e, z], [ow / 2, -oh / 2 + e, z]],
-      'heights.0': [[-ow / 2 + e, -oh / 2, z], [-ow / 2 + e, oh / 2, z]],
-      'heights.2': [[ow / 2 - e, -oh / 2, z], [ow / 2 - e, oh / 2, z]],
+      'widths.0': [[-ow / 2, 0, z], [ow / 2, 0, z]],
+      'heights.0': [[0, -oh / 2, z], [0, oh / 2, z]],
       'depth': [[ow / 2 - 0.006, 0, 0], [ow / 2 - 0.006, 0, -dep]],
       'handleMm': [[ow > 0.9 ? 0.03 : ow / 2 - 0.06, -oh * 0.12, -dep], [ow > 0.9 ? 0.03 : ow / 2 - 0.06, -oh * 0.12, -dep + mm(m.handleMm || 40)]],
     };
