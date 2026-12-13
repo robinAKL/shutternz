@@ -11,9 +11,13 @@ export const PROVISIONAL = true;
 
 export const RULES = {
   size: { minW: 300, maxW: 3600, minH: 300, maxH: 2600 },       // industry (Q1)
-  panel: { maxW: 800, minW: 180, max: 6 },                      // industry (Q2)
-  frameW: 38,                                                    // frame face width, mm (Q6)
-  tpostW: 26,                                                    // industry (Q7.6)
+  // Panel width is checked as the shutter's width ÷ panels, before frame, posts or gaps (VERA, 2026-12-14).
+  panel: { maxW: 900, minW: 200, max: 6 },                       // VERA: 200–900 mm, every range and louvre
+  bifold: { maxW: 600, perSide: 2 },                             // VERA: under 600 mm, at most two folding together
+  frameW: 38,                                                    // frame face width, mm (BL38-16)
+  tpostW: 25.5,                                                  // VERA: visible face of a T-post
+  gap: 2.6,                                                      // VERA: panel to frame, post or panel, for drawing
+  frames: { L: 'BL38-16', Z: 'BZ20-60' },                        // VERA: inside-fit frame codes
   midrail: { requiredAbove: 1500, twoAbove: 2100, edgeMin: 300, optionalMinH: 700 }, // 1500 is the supplier's rule; rest industry (Q3)
   recessDepth: { 63: 52, 76: 58, 89: 65, 114: 77 },              // clear depth for inside fit, mm; industry (Q4)
   deduction: { w: 3, h: 3 },                                     // inside fit, made by us; industry (Q5.2)
@@ -129,43 +133,70 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ceil2 = v => Math.ceil(v * 100 - 1e-9) / 100;
 const gstOn = v => Math.round(v * PRICING.gst * 100 + 1e-6) / 100;
 
-/* A layout from its groups, left to right: 'L' or 'R' (a single panel
-   hinged on that side) or 'LR' (a pair opening from the centre), with a
-   T-post between groups. Codes match the factory's (L, R, L-DR, T). */
+/* A layout from its groups, left to right, with a T-post between groups:
+     'L' / 'R'   one panel hinged on that side
+     'LR'        a pair opening from the centre (factory code L-DR)
+     'LL' / 'RR' two panels folding together to that side (bi-fold)
+     'LLRR'      bi-folds on both sides, opening from the centre
+   `foldTo[i]` is the panel that panel i hangs from in a bi-fold (null when
+   it hangs from the frame or a post). Singles, pairs and posts use the
+   factory's codes; bi-fold codes here only describe the layout and the
+   factory's own code is confirmed on the drawing. */
+const GROUP = {
+  L: { n: 1, code: 'L', label: 'one hinged left', hinges: ['L'], fold: [null] },
+  R: { n: 1, code: 'R', label: 'one hinged right', hinges: ['R'], fold: [null] },
+  LR: { n: 2, code: 'L-DR', label: 'pair opening from the centre', hinges: ['L', 'R'], fold: [null, null] },
+  LL: { n: 2, code: 'LL', label: 'two folding to the left', hinges: ['L', 'L'], fold: [null, -1], bifold: true },
+  RR: { n: 2, code: 'RR', label: 'two folding to the right', hinges: ['R', 'R'], fold: [1, null], bifold: true },
+  LLRR: { n: 4, code: 'LL-RR', label: 'four folding from the centre', hinges: ['L', 'L', 'R', 'R'], fold: [null, -1, 1, null], bifold: true },
+};
+const TURNS = ['L', 'R', 'LL', 'RR'];                 // groups the customer can turn the other way
 export function layoutFromGroups(groups) {
-  const hinges = groups.flatMap(g => g === 'LR' ? ['L', 'R'] : [g]);
-  const tAfter = []; let i = -1;
-  groups.forEach((g, k) => { i += g === 'LR' ? 2 : 1; if (k < groups.length - 1) tAfter.push(i); });
+  const hinges = [], foldTo = [], tAfter = [];
+  groups.forEach((g, k) => {
+    const G = GROUP[g], start = hinges.length;
+    G.hinges.forEach((h, j) => { hinges.push(h); foldTo.push(G.fold[j] === null ? null : start + j + G.fold[j]); });
+    if (k < groups.length - 1) tAfter.push(hinges.length - 1);
+  });
   return {
-    code: groups.map(g => g === 'LR' ? 'L-DR' : g).join('T'),
-    groups, hinges, tAfter,
-    label: groups.map(g => g === 'LR' ? 'pair opening from the centre' : g === 'L' ? 'one hinged left' : 'one hinged right').join(' + '),
+    code: groups.map(g => GROUP[g].code).join('T'),
+    groups, hinges, foldTo, tAfter, bifold: groups.some(g => GROUP[g].bifold),
+    label: groups.map(g => GROUP[g].label).join(' + '),
   };
 }
-/* The same layout with its single panels hinged the way the customer chose:
-   `swing` has one 'L' or 'R' per single panel, left to right. */
+/* The same layout turned the way the customer chose: `swing` has one 'L' or
+   'R' per single panel or side bi-fold, left to right. */
 export function withSwing(layout, swing) {
-  const singles = layout.groups.filter(g => g !== 'LR').length;
-  if (typeof swing !== 'string' || swing.length !== singles || !/^[LR]*$/.test(swing)) return layout;
+  const turns = layout.groups.filter(g => TURNS.includes(g)).length;
+  if (typeof swing !== 'string' || swing.length !== turns || !/^[LR]*$/.test(swing)) return layout;
   let k = 0;
-  return layoutFromGroups(layout.groups.map(g => g === 'LR' ? g : swing[k++]));
+  return layoutFromGroups(layout.groups.map(g => TURNS.includes(g) ? swing[k++].repeat(g.length) : g));
 }
 
-/* Every hinged layout for n panels: singles and centre-opening pairs,
-   separated by T-posts. Fewest T-posts first. Singles default to opening
-   outwards (left ones hinged left, the last one right); see withSwing. */
-export function layoutsFor(n) {
-  const comps = [];
+/* Every layout for n panels, each panel `panelW` mm wide (the shutter's width
+   ÷ n, as the factory checks it). Bi-folds only when panels are under 600 mm. Singles and side bi-folds
+   start out opening outwards (left half to the left); see withSwing. */
+export function layoutsFor(n, panelW = 0) {
+  const fold = panelW < RULES.bifold.maxW, comps = [];
   (function rec(left, g) {
     if (!left) return comps.push(g);
-    rec(left - 1, [...g, 1]);
-    if (left >= 2) rec(left - 2, [...g, 2]);
+    rec(left - 1, [...g, 'single']);
+    if (left >= 2) rec(left - 2, [...g, 'pair']);
+    if (fold && left >= 2) rec(left - 2, [...g, 'fold']);
+    if (fold && left >= 4) rec(left - 4, [...g, 'LLRR']);
   })(n, []);
-  const build = layoutFromGroups;
-  if (n === 1) return [build(['L']), build(['R'])];
-  return comps
-    .map(c => build(c.map((k, i) => k === 2 ? 'LR' : i === c.length - 1 ? 'R' : 'L')))
-    .sort((a, b) => a.tAfter.length - b.tAfter.length);
+  const side = (i, len) => (i < len / 2 || (len === 1)) ? 'L' : 'R';
+  const seen = new Set(), out = [];
+  for (const c of comps) {
+    const groups = c.map((k, i) => k === 'pair' ? 'LR' : k === 'LLRR' ? 'LLRR'
+      : k === 'fold' ? side(i, c.length).repeat(2) : n === 1 ? 'L' : i === c.length - 1 ? 'R' : 'L');
+    const l = layoutFromGroups(groups);
+    if (!seen.has(l.code)) { seen.add(l.code); out.push(l); }
+  }
+  if (n === 1) out.push(layoutFromGroups(['R']));
+  const folds = l => l.groups.filter(g => GROUP[g].bifold).length;
+  // Simplest first: fewest posts and bi-folds together, then fewest bi-folds.
+  return out.sort((a, b) => a.tAfter.length + folds(a) - b.tAfter.length - folds(b) || folds(a) - folds(b));
 }
 
 /* Turn what the customer entered into a buildable shutter, plus a list of
@@ -233,18 +264,22 @@ export function derive(c) {
   const fw = finished ? finished.w : (W.find(Boolean) || 1200);
   const fh = finished ? finished.h : (H.find(Boolean) || 1400);
 
+  // Panel count: the shutter's width ÷ panels must be 200–900 mm (VERA).
   const inner = fw - 2 * R.frameW;
-  const minPanels = Math.max(1, Math.ceil(inner / R.panel.maxW));
-  const maxPanels = Math.max(minPanels, Math.min(R.panel.max, Math.floor(inner / R.panel.minW)));
+  const minPanels = Math.max(1, Math.ceil(fw / R.panel.maxW));
+  const maxPanels = Math.max(minPanels, Math.min(R.panel.max, Math.floor(fw / R.panel.minW)));
   if (minPanels > R.panel.max) add(4, 'error', `This opening needs more than ${R.panel.max} panels. Contact us for a custom quote.`);
   const panels = clamp(c.panels || minPanels, minPanels, maxPanels);
-  const layouts = layoutsFor(panels);
+  const checkW = fw / panels;              // the factory's check: before frame, posts and gaps
+  const layouts = layoutsFor(panels, checkW);
   const layoutBase = layouts.find(l => l.code === c.layout) || layouts[0];
   const layout = withSwing(layoutBase, c.swing);
-  const panelW = Math.floor((inner - layout.tAfter.length * R.tpostW) / panels);
+  // Actual panel width: inside the frame, less T-posts and a 2.6 mm gap beside every panel edge.
+  const gaps = panels + layout.groups.length;
+  const panelW = Math.floor((inner - layout.tAfter.length * R.tpostW - gaps * R.gap) / panels);
 
   const tposts = []; // centre of each T-post, mm from the left edge of the shutter
-  { let x = R.frameW; layout.hinges.forEach((_, i) => { x += panelW; if (layout.tAfter.includes(i)) { tposts.push(Math.round(x + R.tpostW / 2)); x += R.tpostW; } }); }
+  { let x = R.frameW + R.gap; layout.hinges.forEach((_, i) => { x += panelW + R.gap; if (layout.tAfter.includes(i)) { tposts.push(Math.round((x + R.tpostW / 2) * 10) / 10); x += R.tpostW + R.gap; } }); }
 
   const M = R.midrail;
   const midrailRequired = fh > M.twoAbove ? 2 : fh > M.requiredAbove ? 1 : 0;
@@ -269,7 +304,7 @@ export function derive(c) {
     issues, measured, W, H, D, depth, varW, varH, diagDiff, handleMm: handleMm || 0, clearDepth, need,
     fit, recFit, insideOk, fitsInside, overlap, opening, finished, preview: { w: fw, h: fh },
     series, colour, hex: COLOURS[colour], stained, louvre,
-    frame, recFrame, minPanels, maxPanels, panels, layouts, layoutBase, layout, panelW, tposts,
+    frame, recFrame, minPanels, maxPanels, panels, checkW, layouts, layoutBase, layout, panelW, tposts,
     midrailRequired, midrailAllowed, midrailCount, midrails, midRange,
     rod, hinge, extras, perSqm, trueArea, area, exGst, gst: gstOn(exGst), incGst: exGst + gstOn(exGst),
     needsReview: issues.some(i => i.level === 'review'),
@@ -333,9 +368,11 @@ export function toOrderLine(c) {
       opening_style: 'Hinged',
       fitting: d.fit === 'inside' ? 'In Fit' : 'Out Fit',
       layout_code: d.layout.code,
+      layout: d.layout.label,
+      bifold: d.layout.bifold ? 'yes: confirm the factory code on the drawing' : 'no',
       vt_post: d.tposts.length ? d.tposts.map(x => `${x} mm from left to centre`).join('; ') : '',
       midrail: d.midrails.length ? d.midrails.map(y => `${y} mm from bottom to centre`).join('; ') : '',
-      frame: d.frame + ' frame', // supplier frame code is assigned at review (expert Q6)
+      frame: d.fit === 'inside' ? `${RULES.frames[d.frame]} (${d.frame} frame)` : 'L frame, outside fit',
       louver_size: d.louvre + 'mm',
       colour: d.colour,
       control_rod: d.rod.id,

@@ -323,7 +323,7 @@ app.get('/admin/orders/:sid.json', requireAdmin, async (req, res) => {
   res.set('Cache-Control', 'no-store').json(o);
 });
 
-const OPTION_LABELS = { opening_style: 'Opening', fitting: 'Fit', layout_code: 'Layout', vt_post: 'T-post', midrail: 'Midrail', frame: 'Frame',
+const OPTION_LABELS = { opening_style: 'Opening', fitting: 'Fit', layout_code: 'Layout code', layout: 'Layout', bifold: 'Bi-fold', vt_post: 'T-post', midrail: 'Midrail', frame: 'Frame',
   louver_size: 'Louvre', colour: 'Colour', control_rod: 'Tilt rod', stained_colour: 'Stained', stainless_hinges: 'Stainless hinges',
   hidden_hinges: 'Hidden hinges', hidden_tilt_rod: 'Hidden tilt rod' };
 app.get('/admin/orders/:sid', requireAdmin, async (req, res) => {

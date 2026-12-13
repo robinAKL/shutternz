@@ -92,6 +92,7 @@ em { font-style: normal; color: var(--oak); }
 .dia u { flex: 1; text-decoration: none; border: 1px solid rgba(53,69,82,.35); background: repeating-linear-gradient(#fff 0 4px, #e3ded5 4px 5px); position: relative; }
 .dia u.L { border-left: 4px solid var(--accent); }
 .dia u.R { border-right: 4px solid var(--accent); }
+.dia u.f { border-left-style: dashed; border-right-style: dashed; }
 .dia s { width: 5px; background: var(--slate); text-decoration: none; }
 
 .range { width: 100%; accent-color: var(--slate); }

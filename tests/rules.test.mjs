@@ -113,4 +113,26 @@ console.log('gst: consistent');
   assert.equal(withSwing(layoutsFor(2)[0], 'L').code, 'L-DR');                     // a pair has no single to flip
   assert.equal(cleanWindow({ swing: 'LRX' }).swing, null); assert.equal(cleanWindow({ swing: 'RL' }).swing, 'RL');
   assert.equal(toOrderLine({ ...base, swing: 'LLL' }).options.layout_code, 'LTLTL'); }
+// VERA's panel rules (2026-12-14)
+{ const { derive, layoutsFor, withSwing, RULES } = await import('../rules.js');
+  const w = (W, o = {}) => win({ widths: [W, W, W], diags: [], fit: 'outside', ...o });
+  // width ÷ panels must be 200–900, before frame, posts or gaps
+  assert.equal(derive(w(1700)).finished.w, 1800); assert.equal(derive(w(1700)).minPanels, 2); assert.equal(derive(w(1701)).minPanels, 3);
+  // bi-folds only under 600 mm a panel: 2400 / 4 = 600 has none, 2000 / 4 does
+  assert.ok(!layoutsFor(4, 600).some(l => l.bifold)); assert.ok(layoutsFor(4, 500).some(l => l.code === 'LL-RR'));
+  assert.ok(!derive(w(2400 + 2 * 50, { panels: 4 })).layouts.some(l => l.bifold));
+  // never more than two folding together on one side
+  for (const n of [2, 3, 4, 5, 6]) for (const l of layoutsFor(n, 300)) assert.ok(!/LLL|RRR/.test(l.groups.join('|').replace(/LLRR/g, 'LR')), l.code);
+  // the drawings' layouts are on offer, and a side bi-fold can turn
+  assert.ok(layoutsFor(6, 500).some(l => l.code === 'LTLL-RRTR'));
+  const lltr = layoutsFor(3, 500).find(l => l.code === 'LLTR');
+  assert.deepEqual(lltr.foldTo, [null, 0, null]); assert.equal(withSwing(lltr, 'RL').code, 'RRTL');
+  assert.deepEqual(withSwing(lltr, 'RL').foldTo, [1, null, null]);
+  // posts 25.5 mm, 2.6 mm gaps, frame codes on the order
+  const d = derive(w(1600, { panels: 3, layout: 'LTLTR' }));
+  assert.equal(d.panelW, Math.floor((d.finished.w - 76 - 2 * 25.5 - 6 * 2.6) / 3));
+  assert.equal(RULES.tpostW, 25.5);
+  assert.equal(toOrderLine(win({ fit: 'inside', frame: 'Z' })).options.frame, 'BZ20-60 (Z frame)');
+  assert.equal(toOrderLine(win({ fit: 'inside', frame: 'L' })).options.frame, 'BL38-16 (L frame)');
+  assert.match(toOrderLine(w(2000, { panels: 4, layout: 'LL-RR' })).options.bifold, /confirm the factory code/); }
 console.log('freight + clean: ok');

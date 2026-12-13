@@ -9,7 +9,7 @@ import { louvreSection, RAILS, LOUVRE_SPEC } from './rules.js';
    All inputs are millimetres; the scene is in metres.
    ========================================================================= */
 
-const FW = 0.038, FD = 0.045, SD = 0.03, TP = 0.026, MH = 0.0726;
+const FW = 0.038, FD = 0.045, SD = 0.03, TP = 0.0255, MH = 0.0726, GAP = 0.0026;
 const mm = v => v / 1000;
 
 function skyTexture() {
@@ -154,7 +154,8 @@ export function createViewer(canvas, labelEl) {
       }
     }
     const n = m.hinges.length, iw = fw - 2 * FW, ih = fh - 2 * FW;
-    const pw = (iw - m.tAfter.length * TP) / n, pv = pw - 0.004;
+    // 2.6 mm beside every panel edge (VERA); a T-post is 25.5 mm.
+    const pw = (iw - m.tAfter.length * TP - (n + m.tAfter.length + 1) * GAP) / n, pv = pw;
     const SW = Math.min(0.0508, pv * 0.2);
     const bw = mm(m.louvre), len = pv - 2 * SW - 0.002;
     const mids = m.midrails.map(y => mm(y) - fh / 2).sort((a, b) => a - b);
@@ -175,7 +176,7 @@ export function createViewer(canvas, labelEl) {
       const lo = a + (railStart ? L.rail / 1000 : 0), hi = b - (railEnd ? L.rail / 1000 : 0);
       sections.push({ a, b, lo, hi, centres: L.centres.map(c => a + c / 1000), rail: L.rail / 1000, railStart, railEnd });
     }
-    let x = -iw / 2;
+    let x = -iw / 2 + GAP;
     m.hinges.forEach((hinge, i) => {
       const dir = hinge === 'L' ? 1 : -1;
       const pivot = new THREE.Group(); pivot.position.set(hinge === 'L' ? x : x + pw, 0, 0); shutter.add(pivot);
@@ -207,9 +208,15 @@ export function createViewer(canvas, labelEl) {
           hk.position.set(0, -ih / 2 + 0.15 + q * ((ih - 0.3) / (k - 1)), SD / 2 + 0.002); pivot.add(hk);
         }
       }
-      pivots.push({ pivot, dir });
-      x += pw;
-      if (m.tAfter.includes(i)) { box(shutter, M.shutter, TP, ih, SD, x + TP / 2, 0, 0); x += TP; }
+      pivots.push({ pivot, dir, fold: false });
+      x += pw + GAP;
+      if (m.tAfter.includes(i)) { box(shutter, M.shutter, TP, ih, SD, x + TP / 2, 0, 0); x += TP + GAP; }
+    });
+    // Bi-folds: a folding panel hangs from the panel beside it, so it moves with it.
+    (m.foldTo || []).forEach((j, i) => {
+      if (j === null || j === undefined || !pivots[j]) return;
+      const child = pivots[i].pivot, parent = pivots[j].pivot;
+      child.position.x -= parent.position.x; parent.add(child); pivots[i].fold = true;
     });
     poseLouvres();
   }
@@ -243,7 +250,7 @@ export function createViewer(canvas, labelEl) {
   const v = new THREE.Vector3();
   function loop() {
     requestAnimationFrame(loop);
-    if (Math.abs(openT - open) > 0.001) { open += (openT - open) * 0.09; for (const { pivot, dir } of pivots) pivot.rotation.y = -dir * open * 1.75; }
+    if (Math.abs(openT - open) > 0.001) { open += (openT - open) * 0.09; for (const { pivot, dir, fold } of pivots) pivot.rotation.y = fold ? dir * open * 3.0 : -dir * open * 1.75; }
     if (Math.abs(tiltT - tilt) > 0.001) { tilt += (tiltT - tilt) * 0.15; poseLouvres(); }
     if (azGoal !== null) {
       const az = controls.getAzimuthalAngle(), next = az + (azGoal - az) * 0.08;
@@ -270,7 +277,7 @@ export function createViewer(canvas, labelEl) {
       const resized = !model || model.ow !== m.ow || model.oh !== m.oh || model.fw !== m.fw || model.fh !== m.fh;
       model = m;
       buildRoom(m); buildGuides(m); buildShutter(m);
-      for (const { pivot, dir } of pivots) pivot.rotation.y = -dir * open * 1.75;
+      for (const { pivot, dir, fold } of pivots) pivot.rotation.y = fold ? dir * open * 3.0 : -dir * open * 1.75;
       if (resized) frameCamera();
     },
     highlight(key, text) {

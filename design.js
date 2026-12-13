@@ -144,17 +144,24 @@ const stepViews = [
   d => {
     const counts = []; for (let n = d.minPanels; n <= d.maxPanels; n++) counts.push(n);
     const swingQ = d => {
-      // Each single panel can hinge on either side; pairs always open from the centre.
-      const singles = d.layout.groups.map((g, k) => ({ g, k })).filter(x => x.g !== 'LR');
-      if (!singles.length) return '';
-      const now = singles.map(x => x.g).join('');
-      let pos = 0; const number = d.layout.groups.map(g => { const n = pos + 1; pos += g === 'LR' ? 2 : 1; return n; });
+      // Single panels and side bi-folds can open either way; pairs and centre bi-folds open from the centre.
+      const TURNS = ['L', 'R', 'LL', 'RR'];
+      let pos = 0;
+      const units = d.layout.groups.map(g => { const first = pos + 1; pos += g === 'LLRR' ? 4 : g.length; return { g, first, last: pos }; })
+        .filter(u => TURNS.includes(u.g));
+      if (!units.length) return '';
+      const now = units.map(u => u.g[0]).join('');
       const flip = (j, side) => now.slice(0, j) + side + now.slice(j + 1);
-      return `<div class="q"><p class="q__t">${singles.length === 1 ? 'Which side is the hinge on?' : 'Which side is each hinge on?'}</p>
-        <p class="q__s">Pick the side the panel folds back to, clear of handles and furniture.${d.layout.groups.some(g => g === 'LR') ? ' Pairs always open from the centre.' : ''}</p>
-        ${singles.map((x, j) => `<div class="swing">${singles.length > 1 || d.panels > 1 ? `<span>Panel ${number[x.k]}</span>` : ''}<div class="seg">${opt('swing', flip(j, 'L'), 'Hinged left', x.g === 'L')}${opt('swing', flip(j, 'R'), 'Hinged right', x.g === 'R')}</div></div>`).join('')}</div>`;
+      const name = u => u.first === u.last ? `Panel ${u.first}` : `Panels ${u.first}–${u.last}`;
+      const fold = units.some(u => u.g.length === 2);
+      return `<div class="q"><p class="q__t">${units.length === 1 ? 'Which way does it open?' : 'Which way does each one open?'}</p>
+        <p class="q__s">Pick the side it ${fold ? 'folds' : 'swings'} back to, clear of handles and furniture.${d.layout.groups.some(g => g === 'LR' || g === 'LLRR') ? ' Panels that meet in the middle always open from the centre.' : ''}</p>
+        ${units.map((u, j) => {
+          const two = u.g.length === 2;
+          return `<div class="swing">${units.length > 1 || d.panels > 1 ? `<span>${name(u)}</span>` : ''}<div class="seg">${opt('swing', flip(j, 'L'), two ? 'Fold to the left' : 'Hinged left', u.g[0] === 'L')}${opt('swing', flip(j, 'R'), two ? 'Fold to the right' : 'Hinged right', u.g[0] === 'R')}</div></div>`;
+        }).join('')}</div>`;
     };
-    const dia = l => `<div class="dia" aria-hidden="true">${l.hinges.map((h, i) => `<u class="${h}"></u>${l.tAfter.includes(i) ? '<s></s>' : ''}`).join('')}</div>`;
+    const dia = l => `<div class="dia" aria-hidden="true">${l.hinges.map((h, i) => `<u class="${h}${l.foldTo?.[i] != null ? ' f' : ''}"></u>${l.tAfter.includes(i) ? '<s></s>' : ''}`).join('')}</div>`;
     const slider = `<input class="range" type="range" data-f="midrailPos" min="${d.midRange[0]}" max="${d.midRange[1]}" step="5" value="${d.midrails[0] || 0}" aria-label="Mid rail height" />
       <p class="fine">${d.midrails[0]} mm from the bottom. Line it up with a bar or handle on your window.</p>`;
     const mid = d.midrailRequired === 2
@@ -169,9 +176,9 @@ const stepViews = [
     <div class="q"><p class="q__t">Number of panels</p>
       <p class="q__s">A ${d.preview.w} mm shutter needs at least ${d.minPanels}. Each panel would be about ${d.panelW} mm wide.</p>
       <div class="seg">${counts.map(n => opt('panels', n, n, n === d.panels, { small: n === d.minPanels ? 'fewest' : '' })).join('')}</div></div>
-    <div class="q"><p class="q__t">Opening layout</p><p class="q__s">The orange edge is the hinge side. A dark bar is a fixed post.</p>
-      <div class="cards cards--2">${d.layouts.slice(0, 6).map((l, i) =>
-        `<button type="button" class="card${l.code === d.layoutBase.code ? ' is-on' : ''}" data-k="layout" data-v="${attr(l.code)}">${dia(l.code === d.layoutBase.code ? d.layout : l)}<span>${l.label[0].toUpperCase() + l.label.slice(1)}${i === 0 && d.layouts.length > 1 ? ' · most popular' : ''}</span></button>`).join('')}</div></div>
+    <div class="q"><p class="q__t">Opening layout</p><p class="q__s">The orange edge is the hinge side. A dashed edge folds with the panel beside it. A dark bar is a fixed post.${d.checkW >= RULES.bifold.maxW ? ` Folding panels need panels under ${RULES.bifold.maxW} mm: add a panel to see them.` : ''}</p>
+      <div class="cards cards--2">${d.layouts.slice(0, 8).map((l, i) =>
+        `<button type="button" class="card${l.code === d.layoutBase.code ? ' is-on' : ''}" data-k="layout" data-v="${attr(l.code)}">${dia(l.code === d.layoutBase.code ? d.layout : l)}<span>${(t => t[0].toUpperCase() + t.slice(1))(l.code === d.layoutBase.code ? d.layout.label : l.label)}${i === 0 && d.layouts.length > 1 ? ' · most popular' : ''}</span></button>`).join('')}</div></div>
     ${swingQ(d)}
     <div class="q"><p class="q__t">Mid rail</p>${mid}</div>
     ${d.fit === 'inside' ? `<div class="q"><p class="q__t">Frame</p>
@@ -324,7 +331,7 @@ function modelFor(d) {
   const filled = Object.keys(GUIDES).filter(k => { const [a, i] = k.split('.'); return i === undefined ? cfg[a] : cfg[a][i]; });
   return {
     ow, oh, depth: d.depth || 80, fw: fin.w, fh: fin.h, fit: d.fit, frame: d.frame,
-    hinges: d.layout.hinges, tAfter: d.layout.tAfter, midrails: d.midrails, louvre: d.louvre,
+    hinges: d.layout.hinges, foldTo: d.layout.foldTo, tAfter: d.layout.tAfter, midrails: d.midrails, louvre: d.louvre,
     hex: d.hex, stained: d.stained, rod: d.rod.id, hinge: d.hinge.id,
     handleMm: cfg.handle ? (d.handleMm || 40) : 0, clash: d.fit === 'inside' && !d.insideOk && !!d.handleMm,
     filled, showGuides: step === 1, showShutter: step >= 2,
