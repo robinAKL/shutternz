@@ -16,9 +16,8 @@ const load = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k))
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 const GUIDES = {
-  'widths.0': 'Width · top', 'widths.1': 'Width · middle', 'widths.2': 'Width · bottom',
+  'widths.0': 'Width · top', 'widths.2': 'Width · bottom',
   'heights.0': 'Height · left', 'heights.1': 'Height · centre', 'heights.2': 'Height · right',
-  'diags.0': 'Diagonal · top-left to bottom-right', 'diags.1': 'Diagonal · top-right to bottom-left',
   'depth': 'Recess depth', 'handleMm': 'Handle',
 };
 const HINTS = [
@@ -89,15 +88,13 @@ const stepViews = [
   d => `
     <p class="kicker">Step 2 of 7</p><h1 class="h">Measure <em>the opening.</em></h1>
     <p class="lede">Use a steel tape and write down exactly what you read, in millimetres. Don’t round and don’t take anything off. We do that for you.</p>
-    <div class="q"><p class="q__t">Width, in three places</p><p class="q__s">Inside the recess, wall to wall.</p>
-      <div class="mmrow">${mmInput('widths.0', 'Top', cfg.widths[0])}${mmInput('widths.1', 'Middle', cfg.widths[1])}${mmInput('widths.2', 'Bottom', cfg.widths[2])}</div></div>
+    <div class="q"><p class="q__t">Width, at the top and bottom</p><p class="q__s">Inside the recess, wall to wall.</p>
+      <div class="mmrow mmrow--2">${mmInput('widths.0', 'Top', cfg.widths[0])}${mmInput('widths.2', 'Bottom', cfg.widths[2])}</div></div>
     <div class="q"><p class="q__t">Height, in three places</p><p class="q__s">From the sill up to the top of the recess.</p>
       <div class="mmrow">${mmInput('heights.0', 'Left', cfg.heights[0])}${mmInput('heights.1', 'Centre', cfg.heights[1])}${mmInput('heights.2', 'Right', cfg.heights[2])}</div></div>
-    <div class="q"><p class="q__t">Both diagonals <small class="chk">Check only</small></p><p class="q__s">Corner to corner. This checks the opening is square, so we can suggest the right frame. Your shutters are made from the width and height only.</p>
-      <div class="mmrow mmrow--2">${mmInput('diags.0', 'Top-left to bottom-right', cfg.diags[0])}${mmInput('diags.1', 'Top-right to bottom-left', cfg.diags[1])}</div></div>
     <div class="q"><p class="q__t">Recess depth <small class="chk">Check only</small></p><p class="q__s">From the face of the wall back to the window frame. This checks the louvres have room to turn inside the recess. It is not part of the shutter size.</p>
       <div class="mm--one">${mmInput('depth', 'Depth', cfg.depth)}</div></div>
-    ${d.measured ? `<div class="result"><b>${Math.min(...d.W)} × ${Math.min(...d.H)} mm</b><span>The tightest points of your opening. ${d.diagDiff !== null && d.diagDiff <= RULES.diagonal ? 'It is square.' : ''}</span></div>` : ''}
+    ${d.measured ? `<div class="result"><b>${Math.min(...d.W)} × ${Math.min(...d.H)} mm</b><span>The tightest points of your opening. </span></div>` : ''}
     ${notes(d, 1)}`,
 
   d => {

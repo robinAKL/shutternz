@@ -105,7 +105,7 @@ auckland_faq = [
  ('Do you deliver outside Auckland?', '<p>Not online yet. Delivery to the rest of New Zealand is coming soon. You can collect your order free from our Rosedale warehouse (24B Parkway Drive, Rosedale, Auckland), or choose your region at checkout and send us an enquiry.</p>'),
  ('Can I pick up my shutters?', '<p>Yes. Choose pick-up at checkout and collect your order free from 24B Parkway Drive, Rosedale, Auckland 0632. We email you when it is ready.</p>'),
  ('How long do made-to-measure shutters take?', '<p>Every shutter is made to order. After we check your measurements, making usually takes 10 to 12 weeks, then we deliver to your door. We email you at every step, and you can follow your order in your account.</p>'),
- ('Can I measure my own windows?', '<p>Yes. Our online designer shows each measurement on a 3D model of your window: three widths, three heights, two diagonals and the recess depth. We check every measurement before anything is made, and contact you if something needs confirming.</p>'),
+ ('Can I measure my own windows?', '<p>Yes. Our online designer shows each measurement on a 3D model of your window: the width at the top and bottom, three heights and the recess depth. We check every measurement before anything is made, and contact you if something needs confirming.</p>'),
  ('Which shutters are best for bathrooms in Auckland?', '<p>Choose PVC: our <b>Eco</b> or <b>Classic</b> ranges are moisture-proof and suit bathrooms, kitchens and laundries. Timber (pinewood or basswood) is best kept to dry rooms.</p>'),
 ]
 page('plantation-shutters-auckland', 'en-NZ',
@@ -194,19 +194,18 @@ page('plantation-shutters-cost-nz', 'en-NZ',
 # ---------------------------------------------------------------- measuring
 measure_steps = [
  ('Choose inside or outside fit', 'An <b>inside fit</b> sits within the window recess and needs enough depth for the louvres to turn. An <b>outside fit</b> covers the recess and overlaps the wall around it, usually by about 50 mm each side.'),
- ('Measure the width in three places', 'Measure across the top, middle and bottom of the opening, in millimetres, from one side of the recess to the other.'),
+ ('Measure the width at the top and bottom', 'Measure across the top and the bottom of the opening, in millimetres, from one side of the recess to the other.'),
  ('Measure the height in three places', 'Measure down the left, centre and right, from the top of the recess to the sill.'),
- ('Measure both diagonals (a check)', 'Corner to corner, both ways. This only checks the window: if they differ by more than about 15 mm the opening is out of square, and a frame with a lip can hide the gap. Diagonals are not part of the shutter size.'),
  ('Measure the recess depth (a check)', 'From the front of the window frame to the glass or the nearest handle. This only checks the louvres have room to tilt inside the recess; it is not part of the shutter size.'),
  ('Note handles and obstacles', 'Window handles, locks and alarm sensors can catch the louvres. Measure how far they stick out.'),
 ]
 page('how-to-measure-for-shutters', 'en-NZ',
  'How to Measure for Plantation Shutters (Step by Step, NZ) | Shutter NZ',
- 'How to measure your windows for made-to-measure plantation shutters: inside vs outside fit, three widths, three heights, diagonals and recess depth. With a free 3D guide.',
+ 'How to measure your windows for made-to-measure plantation shutters: inside vs outside fit, widths, heights and recess depth. With a free 3D guide.',
  'How to measure for <em>plantation shutters</em>',
  [('Home', '/'), ('How to measure', '/how-to-measure-for-shutters')],
  f'''    <p class="g-lede">Measuring for shutters takes about ten minutes per window with a steel tape measure. Here is exactly what to measure.</p>
-    <div class="g-answer"><p><b>In short:</b> measure the window opening in millimetres: <b>three widths</b> (top, middle, bottom), <b>three heights</b> (left, centre, right), <b>both diagonals</b> and the <b>recess depth</b>. Your shutters are made from the width and height; the diagonals and depth only check the window is square and deep enough. Use a steel tape, not a cloth one. Do not make any deductions yourself: we work out the finished size from your measurements and check every one before anything is made.</p></div>
+    <div class="g-answer"><p><b>In short:</b> measure the window opening in millimetres: <b>the width at the top and bottom</b>, <b>three heights</b> (left, centre, right) and the <b>recess depth</b>. Your shutters are made from the width and height; the depth only checks the louvres have room to turn. Use a steel tape, not a cloth one. Do not make any deductions yourself: we work out the finished size from your measurements and check every one before anything is made.</p></div>
     <div class="g-cta"><a class="g-btn" href="/design.html">Open the 3D measuring guide</a></div>
     <h2>What you need</h2>
     <ul><li>A steel tape measure in millimetres</li><li>A pen and paper, or your phone</li><li>A step ladder for tall windows</li></ul>
@@ -224,7 +223,7 @@ page('how-to-measure-for-shutters', 'en-NZ',
  faq=[
   ('Should I measure in millimetres or centimetres?', '<p>Millimetres. Shutters are made to the millimetre, and a centimetre slip makes a big difference.</p>'),
   ('Do I take anything off my measurements?', '<p>No. Give us the exact opening. We take off the clearance an inside-fit shutter needs, and check every measurement before making.</p>'),
-  ('What if my window is not square?', '<p>Measure both diagonals. If they differ noticeably, choose a frame with a lip (Z frame) or an outside fit to cover the gap. We will contact you if your measurements need a second look.</p>'),
+  ('What if my window is not square?', '<p>If the opening looks out of square, choose a frame with a lip (Z frame) or an outside fit to cover the gap. We will contact you if your measurements need a second look.</p>'),
   ('How deep does the recess need to be for an inside fit?', '<p>It depends on the louvre size: larger louvres need more depth to tilt. Our designer tells you if your recess is deep enough for the louvre you choose, and suggests a different fit if not.</p>'),
  ],
  extra_ld=[{'@context': 'https://schema.org', '@type': 'HowTo', 'name': 'How to measure for plantation shutters', 'totalTime': 'PT10M',
