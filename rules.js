@@ -216,13 +216,13 @@ export function derive(c) {
   const louvre = LOUVRES.includes(+c.louvre) ? +c.louvre : 89;
 
   if (!c.name.trim()) add(0, 'todo', 'Give this window a name so we can label it.');
+  // Recess depth and handles are no longer asked for (the customer picks inside or outside fit and
+  // we check the recess before making); older carts that have them still get the depth check.
   const handleMm = c.handle ? num(c.handleMm) : 0;
-  if (c.handle && !handleMm) add(0, 'todo', 'Enter how far the handle sticks out.');
 
   const measured = W.every(Boolean) && H.every(Boolean);
   if (!W.every(Boolean)) add(1, 'todo', 'Enter the width at the top and at the bottom.');
   if (!H.every(Boolean)) add(1, 'todo', 'Enter the height on the left and on the right.');
-  if (!depth) add(1, 'todo', 'Enter the recess depth.');
 
   const spread = a => a.every(Boolean) ? Math.max(...a) - Math.min(...a) : null;
   const varW = spread(W), varH = spread(H), diagDiff = spread(D);

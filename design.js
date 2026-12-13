@@ -79,10 +79,6 @@ const stepViews = [
       <input class="field" id="fName" data-f="name" maxlength="40" placeholder="e.g. Master bedroom" value="${esc(cfg.name)}" /></div>
     <div class="q"><p class="q__t">Is it in a bathroom, kitchen or laundry?</p>
       <p class="q__s">Steam and splashes need a moisture-proof shutter.</p>${yesNo('wet', cfg.wet)}</div>
-    <div class="q"><p class="q__t">Is there a handle, lock or winder inside the recess?</p>
-      <p class="q__s">Louvres need room to turn without hitting it.</p>${yesNo('handle', cfg.handle)}</div>
-    ${cfg.handle ? `<div class="q"><p class="q__t">How far does it stick out from the window frame?</p>
-      <div class="mm--one">${mmInput('handleMm', 'Handle depth', cfg.handleMm)}</div></div>` : ''}
     ${notes(d, 0)}`,
 
   d => `
@@ -92,8 +88,6 @@ const stepViews = [
       <div class="mmrow mmrow--2">${mmInput('widths.0', 'Top', cfg.widths[0])}${mmInput('widths.2', 'Bottom', cfg.widths[2])}</div></div>
     <div class="q"><p class="q__t">Height, on the left and right</p><p class="q__s">From the sill up to the top of the recess.</p>
       <div class="mmrow mmrow--2">${mmInput('heights.0', 'Left', cfg.heights[0])}${mmInput('heights.2', 'Right', cfg.heights[2])}</div></div>
-    <div class="q"><p class="q__t">Recess depth <small class="chk">Check only</small></p><p class="q__s">From the face of the wall back to the window frame. This checks the louvres have room to turn inside the recess. It is not part of the shutter size.</p>
-      <div class="mm--one">${mmInput('depth', 'Depth', cfg.depth)}</div></div>
     ${d.measured ? `<div class="result"><b>${Math.min(...d.W)} × ${Math.min(...d.H)} mm</b><span>The tightest points of your opening. </span></div>` : ''}
     ${notes(d, 1)}`,
 
@@ -106,9 +100,9 @@ const stepViews = [
     <p class="lede">${esc(why)}</p>
     <div class="cards q">
       <button type="button" class="card${d.fit === 'inside' ? ' is-on' : ''}" data-k="fit" data-v="${attr('inside')}">
-        ${d.recFit === 'inside' ? '<i class="badge">Recommended</i>' : ''}<b>Inside the recess</b><span>The shutter sits within the opening. The neatest finish.</span></button>
+        ${d.recFit === 'inside' ? '<i class="badge">Recommended</i>' : ''}<b>Inside the recess</b><span>The shutter sits within the opening. The neatest finish. The recess needs to be about ${RULES.recessDepth[d.louvre]} mm deep, clear of handles, for the louvres to turn.</span></button>
       <button type="button" class="card${d.fit === 'outside' ? ' is-on' : ''}" data-k="fit" data-v="${attr('outside')}">
-        ${d.recFit === 'outside' ? '<i class="badge">Recommended</i>' : ''}<b>Outside, on the wall</b><span>The frame fixes to the wall around the opening. Use this for shallow recesses and handles.</span></button>
+        ${d.recFit === 'outside' ? '<i class="badge">Recommended</i>' : ''}<b>Outside, on the wall</b><span>The frame fixes to the wall around the opening. Use this for shallow recesses, or handles that stick out.</span></button>
     </div>
     ${d.fit === 'outside' ? `<div class="q"><p class="q__t">Overlap on each side</p>
       <p class="q__s">How far the frame reaches past the opening, ${RULES.outside.overlapMin}–${RULES.outside.overlapMax} mm. Check you have that much flat wall all the way round.</p>
@@ -214,7 +208,7 @@ const stepViews = [
     ${reviews.length ? `<p class="note note--review">We will confirm this window with you before we make it: ${esc(reviews.map(r => r.msg.split('.')[0]).join('; '))}.</p>` : ''}
     <table class="spec"><tbody>
       <tr><th>Made at</th><td>${d.finished ? dims(d.finished) : '—'}</td></tr>
-      <tr><th>Your opening</th><td>${d.opening ? dims(d.opening) : '—'}, ${d.depth || '—'} mm deep</td></tr>
+      <tr><th>Your opening</th><td>${d.opening ? dims(d.opening) : '—'}${d.depth ? `, ${d.depth} mm deep` : ''}</td></tr>
       <tr><th>Fit</th><td>${d.fit === 'inside' ? 'Inside the recess' : `Outside, ${d.overlap} mm overlap each side`} · ${d.frame} frame</td></tr>
       <tr><th>Range</th><td>${d.series.name} · ${d.series.material}</td></tr>
       <tr><th>Colour</th><td>${esc(d.colour)}</td></tr>

@@ -157,4 +157,7 @@ console.log('gst: consistent');
   assert.equal(d.measured, true); assert.ok(!d.issues.some(i => /diagonal|three widths/i.test(i.msg)), JSON.stringify(d.issues));
   assert.match(derive(win({ widths: [1620, '', ''] })).issues.map(i => i.msg).join(' '), /width at the top and at the bottom/);
   assert.match(derive(win({ heights: ['', '', 1800] })).issues.map(i => i.msg).join(' '), /height on the left and on the right/); }
+// recess depth and handle depth are no longer asked for
+{ const d = derive(win({ depth: '', handle: true, handleMm: '' }));
+  assert.ok(!d.issues.some(i => i.level === 'todo' && /depth|handle/i.test(i.msg)), JSON.stringify(d.issues)); }
 console.log('freight + clean: ok');
